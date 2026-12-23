@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --ts-canvas: 247 246 242; /* #F7F6F2 */
+  --ts-sidebar: 243 241 235; /* #F3F1EB */
+  --ts-card: 255 255 255; /* #FFFFFF */
+  --ts-surface: 239 236 229; /* #EFECE5 */
+  --ts-input: 252 251 248; /* #FCFBF8 */
+  --ts-border: 231 227 218; /* #E7E3DA */
+  --ts-border-hover: 211 205 193; /* #D3CDC1 */
+  --ts-primary-text: 41 40 36; /* #292824 */
+  --ts-secondary-text: 109 104 96; /* #6D6860 - readable warm gray */
+  --ts-muted-text: 105 100 92; /* #69645C - WCAG AA >= 4.5:1 on light canvas */
+  --ts-accent: 176 92 64; /* #B05C40 - WCAG AA >= 4.5:1 with white accentFg */
+  --ts-accent-hover: 156 78 52; /* #9C4E34 */
+  --ts-accent-text: 168 88 61; /* #A8583D */
+  --ts-accent-fg: 255 255 255; /* #FFFFFF */
+  --ts-success: 46 125 91; /* #2E7D5B */
+  --ts-success-fg: 255 255 255; /* #FFFFFF */
+  --ts-warning: 148 100 18; /* #946412 */
+  --ts-danger: 184 74 68; /* #B84A44 */
+  --ts-card-shadow: 0 1px 2px rgba(41, 40, 36, 0.04);
+  --ts-modal-shadow: 0 12px 32px rgba(41, 40, 36, 0.12);
+  --ts-backdrop: rgba(41, 40, 36, 0.35);
+}
+
+.dark {
+  color-scheme: dark;
+  --ts-canvas: 8 9 11; /* #08090B */
+  --ts-sidebar: 13 15 18; /* #0D0F12 */
+  --ts-card: 19 22 27; /* #13161B */
+  --ts-surface: 25 29 35; /* #191D23 */
+  --ts-input: 8 9 11; /* #08090B */
+  --ts-border: 37 42 50; /* #252A32 */
+  --ts-border-hover: 54 61 72; /* #363D48 */
+  --ts-primary-text: 245 245 245; /* #F5F5F5 */
+  --ts-secondary-text: 146 153 164; /* #9299A4 */
+  --ts-muted-text: 141 150 165; /* #8D96A5 */
+  --ts-accent: 138 164 255; /* #8AA4FF */
+  --ts-accent-hover: 159 180 255; /* #9FB4FF */
+  --ts-accent-text: 138 164 255; /* #8AA4FF */
+  --ts-accent-fg: 8 9 11; /* #08090B */
+  --ts-success: 85 201 149; /* #55C995 */
+  --ts-success-fg: 8 9 11; /* #08090B */
+  --ts-warning: 230 184 92; /* #E6B85C */
+  --ts-danger: 239 119 119; /* #EF7777 */
+  --ts-card-shadow: none;
+  --ts-modal-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --ts-backdrop: rgba(0, 0, 0, 0.7);
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: rgb(var(--ts-canvas));
+    color: rgb(var(--ts-primary-text));
+  }
+
+  * {
+    border-color: rgb(var(--ts-border));
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid rgb(var(--ts-accent));
+    outline-offset: 2px;
+  }
+}
+
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
+  transition-duration: 200ms !important;
+  transition-timing-function: ease-in-out !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+/* Restrained scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--ts-canvas));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--ts-border));
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--ts-border-hover));
+}
+
+/* FullCalendar theme overrides */
+.fc {
+  --fc-border-color: rgb(var(--ts-border));
+  --fc-page-bg-color: rgb(var(--ts-card));
+  --fc-neutral-bg-color: rgb(var(--ts-surface));
+  --fc-list-event-hover-bg-color: rgb(var(--ts-surface));
+  --fc-today-bg-color: rgb(var(--ts-accent) / 0.08);
+  --fc-event-bg-color: rgb(var(--ts-surface));
+  --fc-event-border-color: rgb(var(--ts-accent));
+  --fc-event-text-color: rgb(var(--ts-primary-text));
+  font-size: 0.8125rem;
+}
+.fc .fc-toolbar-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgb(var(--ts-primary-text));
+}
+.fc .fc-button-primary {
+  background-color: rgb(var(--ts-surface));
+  border-color: rgb(var(--ts-border));
+  color: rgb(var(--ts-primary-text));
+  font-size: 0.75rem;
+  padding: 0.35rem 0.65rem;
+}
+.fc .fc-button-primary:hover,
+.fc .fc-button-primary:not(:disabled).fc-button-active {
+  background-color: rgb(var(--ts-border));
+  border-color: rgb(var(--ts-accent));
+  color: rgb(var(--ts-primary-text));
+}
+.fc .fc-col-header-cell-cushion,
+.fc .fc-timegrid-slot-label-cushion,
+.fc .fc-daygrid-day-number {
+  color: rgb(var(--ts-secondary-text));
+}
+
+/* React Flow theme overrides (higher specificity than @xyflow/react chunk CSS) */
+.react-flow .react-flow__controls {
+  background-color: rgb(var(--ts-card));
+  border: 1px solid rgb(var(--ts-border));
+  border-radius: 6px;
+  box-shadow: var(--ts-modal-shadow);
+  overflow: hidden;
+}
+.react-flow .react-flow__controls-button {
+  background-color: rgb(var(--ts-card));
+  border-bottom: 1px solid rgb(var(--ts-border));
+  color: rgb(var(--ts-primary-text));
+  fill: currentColor;
+}
+.react-flow .react-flow__controls-button:hover {
+  background-color: rgb(var(--ts-surface));
+  color: rgb(var(--ts-accent));
+  fill: currentColor;
+}
+.react-flow .react-flow__controls-button svg {
+  fill: currentColor;
+}
+.react-flow .react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+.react-flow__attribution {
+  display: none;
+}

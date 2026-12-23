@@ -1,0 +1,47 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+coverage/
+frontend/tsconfig.tsbuildinfo
+
+# Rust build artifacts & debug symbols
+agent-runtime-rust/target/
+**/*.rs.bk
+*.pdb
+
+# Go build & test artifacts
+backend-go/bin/
+backend-go/tmp/
+backend-go/threeshots-server
+backend-go/threeshots-seed
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Environment & secret files
+.env
+.env.local
+.env.docker
+.env.*
+!.env.example
+!.env.docker.example
+k8s/secrets.yaml
+*.pem
+*.key
+
+# Logs
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

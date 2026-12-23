@@ -1,0 +1,261 @@
+syntax = "proto3";
+
+package threeshots.agent.v1;
+
+option go_package = "threeshots-backend/proto/agentv1;agentv1";
+
+// Internal gRPC contract between the Go API Gateway and the Rust Multi-Agent Runtime.
+// This service is internal-only and must never be exposed directly to browsers.
+service AgentRuntimeService {
+  // Starts an asynchronous multi-agent orchestration run and returns immediately with an execution ID.
+  rpc StartExecution(StartExecutionRequest) returns (StartExecutionResponse);
+
+  // Retrieves the current status, progress, agent states, and result of an execution.
+  rpc GetExecutionStatus(GetExecutionStatusRequest) returns (ExecutionStatusResponse);
+
+  // Requests cooperative cancellation of a running or queued execution.
+  rpc CancelExecution(CancelExecutionRequest) returns (CancelExecutionResponse);
+
+  // Streams real-time lifecycle, progress, validation, and completion events for an execution.
+  rpc StreamExecutionEvents(StreamExecutionEventsRequest) returns (stream ExecutionEvent);
+
+  // Executes a single isolated what-if simulation cycle (Mastermind -> Workhorse -> Deterministic Audit -> Devil's Advocate).
+  rpc RunSimulation(RunSimulationRequest) returns (RunSimulationResponse);
+
+  // Optimizes a venue floor plan via Groq + deterministic conflict-free spatial solver.
+  rpc OptimizeLayout(OptimizeLayoutRequest) returns (OptimizeLayoutResponse);
+
+  // Reports runtime liveness and Groq configuration status (never returns API keys).
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+enum ExecutionState {
+  EXECUTION_STATE_UNSPECIFIED = 0;
+  EXECUTION_STATE_QUEUED = 1;
+  EXECUTION_STATE_RUNNING = 2;
+  EXECUTION_STATE_MASTERMIND_COMPLETED = 3;
+  EXECUTION_STATE_WORKHORSE_COMPLETED = 4;
+  EXECUTION_STATE_VALIDATING = 5;
+  EXECUTION_STATE_DEVILS_ADVOCATE_REVIEW = 6;
+  EXECUTION_STATE_CORRECTION_REQUIRED = 7;
+  EXECUTION_STATE_COMPLETED = 8;
+  EXECUTION_STATE_FAILED = 9;
+  EXECUTION_STATE_REQUIRES_MANUAL_REVIEW = 10;
+  EXECUTION_STATE_CANCELLED = 11;
+}
+
+message EventRequirements {
+  repeated string activities = 1;
+  string catering = 2;
+  string venue = 3;
+  repeated string equipment = 4;
+  string special = 5;
+  repeated string budget_priorities = 6;
+  double emergency_reserve_percent = 7;
+}
+
+message EventBrief {
+  string name = 1;
+  string category = 2;
+  string description = 3;
+  string date = 4; // YYYY-MM-DD
+  double duration_hours = 5;
+  string start_time = 6; // HH:mm
+  string end_time = 7; // HH:mm
+  string location = 8;
+  bool is_outdoor = 9;
+  int32 guest_count = 10;
+  double budget = 11;
+  string currency = 12;
+  string style = 13;
+  EventRequirements requirements = 14;
+}
+
+message StartExecutionRequest {
+  string execution_id = 1; // Optional caller-provided UUID; generated if empty
+  string run_id = 2;       // Optional caller-provided run_<hex>; generated if empty
+  string event_id = 3;
+  string organizer_id = 4;
+  EventBrief event_brief = 5;
+  double total_budget = 6;
+  int32 max_correction_cycles = 7; // 0 uses runtime default (3)
+}
+
+message StartExecutionResponse {
+  string execution_id = 1;
+  string run_id = 2;
+  ExecutionState execution_status = 3;
+  string accepted_at = 4; // RFC3339
+  string message = 5;
+}
+
+message GetExecutionStatusRequest {
+  string execution_id = 1;
+}
+
+message TokenUsage {
+  uint64 prompt_tokens = 1;
+  uint64 completion_tokens = 2;
+  uint64 total_tokens = 3;
+}
+
+message AgentRunRecord {
+  string record_id = 1;
+  string agent_type = 2; // mastermind | workhorse | devils_advocate
+  string status = 3;     // thinking | executing | reviewing | completed | failed
+  int32 cycle_number = 4;
+  int32 retry_count = 5;
+  uint64 duration_ms = 6;
+  string input_json = 7;
+  string output_json = 8;
+  string validation_findings_json = 9;
+  string error_message = 10;
+  string parent_record_id = 11;
+  string timestamp = 12;
+  TokenUsage token_usage = 13;
+}
+
+message VerificationResult {
+  bool verified = 1;
+  string verification_status = 2; // verified | requires_manual_review | failed
+  string verification_summary = 3;
+  bool deterministic_passed = 4;
+  string deterministic_audit_json = 5;
+  string devils_advocate_status = 6; // approved | changes_requested | rejected
+}
+
+message GeneratedPlan {
+  string mastermind_output_json = 1;
+  string workhorse_output_json = 2;
+  string devils_output_json = 3;
+  string schedule_activities_json = 4;
+  string normalized_budget_categories_json = 5;
+  string execution_checklist_json = 6;
+  double total_allocated_budget = 7;
+  double emergency_reserve = 8;
+}
+
+message ExecutionError {
+  string code = 1;
+  string message = 2;
+  string agent_type = 3;
+}
+
+message ProgressInfo {
+  int32 percent = 1;
+  string stage = 2;
+  string message = 3;
+}
+
+message ExecutionStatusResponse {
+  string execution_id = 1;
+  string run_id = 2;
+  string event_id = 3;
+  string organizer_id = 4;
+  ExecutionState execution_status = 5;
+  string current_agent = 6;
+  ProgressInfo progress = 7;
+  VerificationResult verification = 8;
+  int32 correction_cycle = 9;
+  int32 max_correction_cycles = 10;
+  GeneratedPlan generated_plan = 11;
+  ExecutionError error = 12;
+  repeated AgentRunRecord agent_records = 13;
+  TokenUsage total_token_usage = 14;
+  string started_at = 15;
+  string updated_at = 16;
+  string completed_at = 17;
+}
+
+message CancelExecutionRequest {
+  string execution_id = 1;
+  string reason = 2;
+}
+
+message CancelExecutionResponse {
+  string execution_id = 1;
+  bool cancelled = 2;
+  ExecutionState execution_status = 3;
+  string message = 4;
+}
+
+message StreamExecutionEventsRequest {
+  string execution_id = 1;
+}
+
+message ExecutionEvent {
+  uint64 sequence = 1;
+  string execution_id = 2;
+  string run_id = 3;
+  string event_id = 4;
+  string event_type = 5; // execution_queued | agent_started | agent_thinking | agent_review | agent_completed | agent_failed | validation_completed | agent_correction | execution_completed | execution_manual_review | execution_failed | execution_cancelled
+  ExecutionState execution_status = 6;
+  string current_agent = 7;
+  int32 cycle_number = 8;
+  int32 retry_count = 9;
+  ProgressInfo progress = 10;
+  string payload_json = 11; // Structured JSON event payload for Socket.IO forwarding
+  AgentRunRecord agent_record = 12;
+  VerificationResult verification = 13;
+  GeneratedPlan generated_plan = 14;
+  ExecutionError error = 15;
+  string timestamp = 16;
+}
+
+message SimulationConstraints {
+  int32 guest_count = 1;
+  double budget = 2;
+  string date = 3;
+  double duration_hours = 4;
+  string location = 5;
+  bool is_outdoor = 6;
+  string catering_notes = 7;
+  string resource_notes = 8;
+}
+
+message RunSimulationRequest {
+  string event_id = 1;
+  string simulation_name = 2;
+  EventBrief base_event = 3;
+  SimulationConstraints original_constraints = 4;
+  SimulationConstraints modified_constraints = 5;
+}
+
+message RunSimulationResponse {
+  bool feasible = 1;
+  string verification_status = 2;
+  string audit_summary = 3;
+  string generated_plan_json = 4;
+  string comparison_json = 5;
+  TokenUsage total_token_usage = 6;
+}
+
+message OptimizeLayoutRequest {
+  string event_name = 1;
+  string category = 2;
+  int32 guest_count = 3;
+  string location = 4;
+  bool is_outdoor = 5;
+  string current_layout_json = 6;
+}
+
+message OptimizeLayoutResponse {
+  string proposed_layout_json = 1;
+  string rationale = 2;
+  repeated string changes = 3;
+  repeated string warnings = 4;
+  TokenUsage token_usage = 5;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+  bool ai_configured = 4;
+  bool planning_key_configured = 5;
+  string model = 6;
+  uint32 active_executions = 7;
+  string timestamp = 8;
+}

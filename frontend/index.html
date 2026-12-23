@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="ThreeShots orchestrates three specialized AI agents—Mastermind, Workhorse, and Devil's Advocate—to plan, budget, schedule, and verify events with deterministic precision."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#08090B" />
+    <link rel="canonical" href="https://threeshots.vercel.app/" />
+    <meta property="og:title" content="ThreeShots - Three Agents. One Perfectly Planned Event." />
+    <meta
+      property="og:description"
+      content="Plan smarter with three AI agents working together to simplify event planning, budgets, tasks, and coordination."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://threeshots.vercel.app/" />
+    <meta property="og:image" content="https://threeshots.vercel.app/ts_logo.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ThreeShots - Three Agents. One Perfectly Planned Event." />
+    <meta
+      name="twitter:description"
+      content="Plan smarter with three AI agents working together to simplify event planning, budgets, tasks, and coordination."
+    />
+    <link rel="icon" type="image/png" href="/ts_logo.png" />
+    <link rel="apple-touch-icon" href="/ts_logo.png" />
+    <title>ThreeShots - Three Agents. One Perfectly Planned Event.</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "ThreeShots",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "AI multi-agent event intelligence and management platform coordinating Mastermind, Workhorse, and Devil's Advocate."
+      }
+    </script>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('threeshots_theme');
+          var theme = stored === 'dark' ? 'dark' : 'light';
+          var root = document.documentElement;
+          if (theme === 'dark') {
+            root.classList.add('dark');
+            root.style.colorScheme = 'dark';
+          } else {
+            root.classList.remove('dark');
+            root.style.colorScheme = 'light';
+          }
+        } catch (e) {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.style.colorScheme = 'light';
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+  </head>
+  <body class="bg-canvas text-primaryText antialiased selection:bg-accent/30 selection:text-primaryText">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

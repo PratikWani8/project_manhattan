@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /events/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /error/
+
+Sitemap: https://threeshots.vercel.app/sitemap.xml

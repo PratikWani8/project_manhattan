@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: threeshots
+  labels:
+    app.kubernetes.io/name: threeshots
+    app.kubernetes.io/part-of: threeshots

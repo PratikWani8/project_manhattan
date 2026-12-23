@@ -1,0 +1,89 @@
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - internal
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.adminCommand({ ping: 1 }).ok']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  agent-runtime:
+    build:
+      context: ./agent-runtime-rust
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      GRPC_ADDR: 0.0.0.0:50051
+      AGENT_RUNTIME_TOKEN: ${AGENT_RUNTIME_TOKEN:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_PLANNING_API_KEY: ${GROQ_PLANNING_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      MAX_CORRECTION_CYCLES: ${MAX_CORRECTION_CYCLES:-3}
+      EXECUTION_TIMEOUT_SECS: ${EXECUTION_TIMEOUT_SECS:-300}
+      RUST_LOG: info
+    expose:
+      - '50051'
+    networks:
+      - internal
+    # Intentionally NOT published to host ports: internal gRPC service only.
+
+  backend:
+    build:
+      context: ./backend-go
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      agent-runtime:
+        condition: service_started
+    environment:
+      ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://mongodb:27017/threeshots
+      JWT_SECRET: ${JWT_SECRET:?Set a strong >=32 char JWT_SECRET in your env}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+      ENABLE_DEMO_LOGIN: ${ENABLE_DEMO_LOGIN:-false}
+      AGENT_RUNTIME_ADDR: agent-runtime:50051
+      AGENT_RUNTIME_TOKEN: ${AGENT_RUNTIME_TOKEN:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+    ports:
+      - '5000:5000'
+    networks:
+      - internal
+      - public
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:5000/api/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ''
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '8080:80'
+    networks:
+      - public
+
+networks:
+  internal:
+    internal: true
+  public:
+
+volumes:
+  mongo_data:
