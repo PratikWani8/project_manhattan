@@ -14,10 +14,16 @@ cp agent-runtime-rust/.env.example agent-runtime-rust/.env
 cp backend-go/.env.example backend-go/.env
 cp frontend/.env.example frontend/.env
 
+# Key agent-runtime-rust/.env variables:
+#   GROQ_API_KEY=gsk_...
+#   GROQ_PLANNING_API_KEY=gsk_...        # optional dedicated planning key
+#   GROQ_MODEL=openai/gpt-oss-120b       # planning & layout optimizer
+#   GROQ_SIMULATION_MODEL=qwen/qwen3.8-27b  # What-If Simulation only
+
 # 2. Seed demo accounts (optional, idempotent)
 cd backend-go && go run ./cmd/seed
 
-# 3. Run all 3 services (PowerShell on Windows)
+# 3. Run all 3 services (PowerShell on Windows; auto-resolves cargo.exe & go.exe)
 .\start-all.ps1
 
 # Or start manually in 3 terminals:

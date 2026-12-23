@@ -5,12 +5,15 @@
 ### New Go Backend (`backend-go/`)
 - `cmd/server/main.go` — Gin HTTP server, MongoDB driver, gRPC client, Socket.IO v4 gateway (`zishang520/socket.io/servers/socket/v3`).
 - `cmd/seed/main.go` — Idempotent demo admin/organizer seeder.
-- `internal/config`, `internal/database`, `internal/models`, `internal/auth`, `internal/middleware`, `internal/services`, `internal/agentclient`, `internal/sockets`, `internal/utils`, `internal/handlers`, `internal/routes`.
+- `internal/database/mongo.go` — Registers a custom `bsontype.EmbeddedDocument -> bson.M` decoder so untyped nested BSON documents serialize as JSON objects rather than `primitive.D` arrays.
+- `internal/models/` — Typed domain structs including `SimulationComparison` (with non-nil `Warnings` slice) and `map[string]any` fields.
+- `internal/config`, `internal/auth`, `internal/middleware`, `internal/services`, `internal/agentclient`, `internal/sockets`, `internal/utils`, `internal/handlers`, `internal/routes`.
 - `proto/agentv1/` — Generated Go protobuf/gRPC bindings from `agent-runtime-rust/proto/agent_runtime.proto`.
 
 ### New Rust Multi-Agent Runtime (`agent-runtime-rust/`)
 - `proto/agent_runtime.proto` — Versioned gRPC contract (`threeshots.agent.v1.AgentRuntimeService`: `StartExecution`, `GetExecutionStatus`, `CancelExecution`, `StreamExecutionEvents`, `RunSimulation`, `OptimizeLayout`, `Health`).
-- `src/config`, `src/errors`, `src/contracts`, `src/state`, `src/validators` (`task_graph`, `schedule`, `budget`, `layout`), `src/groq`, `src/agents` (`mastermind`, `workhorse`, `devils_advocate`, `layout_optimizer`), `src/execution`, `src/orchestration`, `src/runtime`, `src/grpc`, `src/observability`.
+- `src/config` — Environment config including `GROQ_MODEL` (default `openai/gpt-oss-120b`), `GROQ_PLANNING_API_KEY` (fallback `GROQ_API_KEY`), and `GROQ_SIMULATION_MODEL` (e.g. `qwen/qwen3.8-27b`, used solely for `RunSimulation` with fallback to `GROQ_MODEL`).
+- `src/errors`, `src/contracts`, `src/state`, `src/validators` (`task_graph`, `schedule`, `budget`, `layout`), `src/groq`, `src/agents` (`mastermind`, `workhorse`, `devils_advocate`, `layout_optimizer`), `src/execution`, `src/orchestration`, `src/runtime`, `src/grpc`, `src/observability`.
 
 ---
 

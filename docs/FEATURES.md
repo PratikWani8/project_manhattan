@@ -110,9 +110,9 @@ This document catalogs every feature in **ThreeShots**, grounded in the actual f
 
 ### 11. What-If Simulation Lab
 - **Status**: **Implemented**
-- **Description**: Isolated sandbox to test modified `guestCount`, `budget`, `date`, `durationHours`, `location`, `isOutdoor`, catering, and resource constraints without mutating the live event until explicitly applied.
-- **How It Works**: Runs a dedicated simulation orchestration (`runSimulationOrchestration`), stores `comparison` deltas (`budgetDelta`, `guestDelta`, `perGuestBudgetSimulated`), and only updates `Event`, `Budget`, and `Schedule` when the organizer clicks **Approve & Apply** (`POST .../apply`), which marks the simulation `approved` so it cannot be applied twice.
-- **Related Components**: `SimulationTab.tsx`, `simulationRoutes.ts`, `simulationOrchestrator.ts`
+- **Description**: Isolated sandbox to test modified `guestCount`, `budget`, `date`, `durationHours`, `location`, `isOutdoor`, catering, and resource constraints without mutating the live event until explicitly applied. Powered by a dedicated simulation model configured via `GROQ_SIMULATION_MODEL` (e.g., `qwen/qwen3.8-27b`, falling back to `GROQ_MODEL`).
+- **How It Works**: Runs `RunSimulation` in `agent-runtime-rust`, stores typed `SimulationComparison` deltas (`budgetDelta`, `guestDelta`, `perGuestBudgetSimulated`, non-nil `warnings` array) in MongoDB, and only updates `Event`, `Budget`, and `Schedule` when the organizer clicks **Approve & Apply** (`POST .../apply`), which marks the simulation `approved` so it cannot be applied twice.
+- **Related Components**: `SimulationTab.tsx`, `backend-go/internal/handlers/`, `agent-runtime-rust/src/orchestration/`
 - **APIs & Models**: `POST /api/events/:id/simulations`, `GET /api/events/:id/simulations`, `GET /api/events/:id/simulations/:simulationId`, `POST /api/events/:id/simulations/:simulationId/apply`; `Simulation`
 
 ---
@@ -125,10 +125,10 @@ This document catalogs every feature in **ThreeShots**, grounded in the actual f
 
 ---
 
-### 13. Landing Page with Interactive 3D Humanoid Robot
+### 13. Landing Page with Interactive 3D Robot, GhostFibers & DitherVeil
 - **Status**: **Implemented**
-- **Description**: Editorial landing page featuring typewriter hero copy, optional background video with desktop mouse scrubbing, interactive event-type selection pills, and a rigged 3D humanoid robot (`humanoid-robot.glb`) on desktop (`>= 768px`) whose `Head` bone smoothly tracks the cursor via React Three Fiber.
-- **Related Components**: `LandingPage.tsx`, `InteractiveRobot.tsx`
+- **Description**: Dark-mode-locked editorial landing page (`LandingPage.tsx`, theme toggle removed on landing only; dashboard retains full Light/Dark toggling) featuring a WebGL2 `<GhostFibers />` animated background, typewriter hero copy, optional background video with desktop mouse scrubbing, interactive event-type selection pills paired with a desktop-only transparent `<DitherVeil />` (`ogl`, `paperColor="#c2abd8"`), and a rigged 3D humanoid robot (`humanoid-robot.glb`) on desktop (`>= 768px`) whose `Head` bone smoothly tracks the cursor via React Three Fiber.
+- **Related Components**: `LandingPage.tsx`, `GhostFibers.tsx`, `DitherVeil.tsx`, `InteractiveRobot.tsx`
 
 ---
 

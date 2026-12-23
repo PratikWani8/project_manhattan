@@ -25,7 +25,7 @@
 
 ---
 
-**ThreeShots** is an AI multi-agent event intelligence and operations platform built for real-world event execution. Instead of relying on a single-turn LLM prompt or static checklist, ThreeShots coordinates three specialized server-side agents **Mastermind**, **Workhorse**, and **Devil's Advocate** through Zod-validated JSON contracts, deterministic backend verification, and bounded correction loops.
+**ThreeShots** is an AI multi-agent event intelligence and operations platform built for real-world event execution. Instead of relying on a single-turn LLM prompt or static checklist, ThreeShots coordinates three specialized server-side agents **Mastermind**, **Workhorse**, and **Devil's Advocate** through schema-validated JSON contracts, deterministic backend verification, and bounded correction loops.
 
 ![ThreeShots](./assets/threeshots_product_video.gif)
 
@@ -81,7 +81,7 @@ flowchart LR
 - **Exclusive-Resource Scheduling (`validateSchedule`)**: Minute-level overlap detection across same-date activities sharing exclusive resources, plus event-window bounds checking (`[startTime, endTime]`).
 - **Financial Ceiling Enforcement (`validateBudgetAllocations`)**: Server-side summation across all 11 categories (`Venue`, `Catering`, `Decoration`, `Sound and lighting`, `Photography`, `Marketing`, `Transportation`, `Staff`, `Equipment`, `Miscellaneous`, `Emergency reserve`) with explicit provenance (`user_provided`, `verified_external`, `ai_estimate`).
 - **Non-Bypassable Verification**: Even if an LLM auditor returns `approved`, the backend overrides the verdict to `changes_requested` if deterministic checks fail. Plans unresolved after `3` cycles move to `requires_manual_review` for explicit organizer sign-off (`POST /api/events/:id/verification/accept`).
-- **Dedicated Planning Key**: Multi-agent planning (`Mastermind`, `Workhorse`, `Devil's Advocate`) uses `GROQ_PLANNING_API_KEY` (falling back to `GROQ_API_KEY`), while other AI features (`layoutOptimizer`) use `GROQ_API_KEY`.
+- **Dedicated Planning & Simulation Models**: Multi-agent planning (`Mastermind`, `Workhorse`, `Devil's Advocate`) uses `GROQ_PLANNING_API_KEY` (falling back to `GROQ_API_KEY`) with `GROQ_MODEL` (default `openai/gpt-oss-120b`). What-If Simulation (`RunSimulation`) uses `GROQ_SIMULATION_MODEL` (e.g., `qwen/qwen3.8-27b`, falling back to `GROQ_MODEL`). Other AI features (`layout_optimizer`) use `GROQ_API_KEY`.
 
 For deeper details, see [System Architecture](docs/SYSTEM_ARCHITECTURE.md) and [Data Flow](docs/DATA_FLOW.md).
 
@@ -89,7 +89,7 @@ For deeper details, see [System Architecture](docs/SYSTEM_ARCHITECTURE.md) and [
 
 ## Core Platform Modules
 
-- **Interactive 3D Hero Landing Page**: Editorial landing page (`LandingPage.tsx`) featuring typewriter copy, desktop mouse-scrubbed hero video, event-type selection pills, and a rigged 3D humanoid robot (`InteractiveRobot.tsx`) whose `Head` bone tracks the cursor on desktop (`>= 768px`).
+- **Interactive 3D Hero Landing Page**: Dark-mode-locked editorial landing page (`LandingPage.tsx`, no theme toggle on landing only) featuring a WebGL2 `<GhostFibers />` animated background, typewriter copy, desktop mouse-scrubbed hero video, event-type selection pills paired with a desktop-only transparent `<DitherVeil />` (`ogl`, `#c2abd8` paper), and a rigged 3D humanoid robot (`InteractiveRobot.tsx`) whose `Head` bone tracks the cursor on desktop (`>= 768px`). Dashboard and workspace views keep full Light/Dark theme toggling.
 - **Live Agent Control Center**: Draggable React Flow (`@xyflow/react`) orchestration graph with left-side zoom/lock controls, real-time Socket.IO room updates (`event:<id>`), cycle counters, expandable execution logs, and **Accept Manual Review** sign-off.
 - **Intelligent Scheduling Engine**: FullCalendar (`dayGrid`, `timeGrid`, `listWeek`) timeline with preparation tasks, inline activity editing, and deterministic conflict revalidation.
 - **Dynamic Budget Optimizer**: Recharts analytics, itemized expense logging, and human-approved rebalancing proposals (`POST /api/events/:id/budget/optimize`) across flexible categories.
@@ -119,12 +119,12 @@ See [Security](docs/SECURITY.md) and [Authentication](docs/AUTHENTICATION.md) fo
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 18.3, TypeScript 5.7, Vite 6.0, Tailwind CSS 3.4, Framer Motion 11, TanStack Query 5, React Hook Form + Zod v4, FullCalendar 6, React Flow 12, Recharts 2, Three.js + React Three Fiber + Drei, jsPDF + `jspdf-autotable`, `qrcode.react`, `socket.io-client` |
-| **Backend** | Go 1.26+, Gin 1.10, official `mongo-driver`, `golang-jwt/jwt/v5`, `bcrypt`, `zishang520/socket.io` v3 (Socket.IO v4 compatible), `grpc-go`, `google.golang.org/protobuf` |
+| **Frontend** | React 18.3, TypeScript 5.7, Vite 6.0, Tailwind CSS 3.4, Framer Motion 11, TanStack Query 5, React Hook Form + Zod v4, FullCalendar 6, React Flow 12, Recharts 2, Three.js + React Three Fiber + Drei, `ogl` (`DitherVeil`), jsPDF + `jspdf-autotable`, `qrcode.react`, `socket.io-client` |
+| **Backend** | Go 1.26+, Gin 1.10, official `mongo-driver` v1.17, `golang-jwt/jwt/v5`, `bcrypt`, `zishang520/socket.io` v3 (Socket.IO v4 compatible), `grpc-go` v1.71, `google.golang.org/protobuf` |
 | **Agent Runtime** | Rust (stable), Tokio, Tonic 0.12 (gRPC), Prost 0.13 (Protobuf), Reqwest (Rustls), Serde, Thiserror, Tracing, UUID |
 | **Database** | MongoDB 7 (12 preserved collections with compound & TTL indexes) |
-| **AI & External APIs** | Groq Chat Completions API (`GROQ_MODEL`, default `openai/gpt-oss-120b`), Open-Meteo Geocoding, Forecast & Archive APIs |
-| **Testing & Quality** | Vitest, Supertest, `mongodb-memory-server`, React Testing Library, `jsdom`, `axe-core`, ESLint (`jsx-a11y`), Prettier |
+| **AI & External APIs** | Groq Chat Completions API (`GROQ_MODEL`, default `openai/gpt-oss-120b`; `GROQ_SIMULATION_MODEL` for What-If simulation, e.g. `qwen/qwen3.8-27b`), Open-Meteo Geocoding, Forecast & Archive APIs |
+| **Testing & Quality** | `go test`, `cargo test`, Vitest, React Testing Library, `jsdom`, `axe-core`, ESLint (`jsx-a11y`), Prettier (plus legacy Supertest + `mongodb-memory-server` suite in `backend/`) |
 | **Infrastructure** | Docker, Docker Compose, Nginx 1.27 Alpine, Kubernetes + Kustomize (`k8s/`) |
 
 See [Tech Stack](docs/TECH_STACK.md) for exact versions and module usage.
@@ -136,37 +136,61 @@ See [Tech Stack](docs/TECH_STACK.md) for exact versions and module usage.
 ```text
 ThreeShots/
 ├── assets/                  # Branding and documentation media
-├── backend/
-│   ├── Dockerfile           # Multi-stage non-root Node 20 production image
+├── agent-runtime-rust/      # Rust multi-agent orchestration runtime (internal gRPC :50051)
+│   ├── Dockerfile           # Multi-stage Rust production image
+│   ├── proto/               # agent_runtime.proto (threeshots.agent.v1)
 │   ├── src/
-│   │   ├── agents/          # Mastermind, Workhorse, Devil's Advocate, layoutOptimizer, groqClient
-│   │   ├── config/          # Zod-validated env config & MongoDB connection
-│   │   ├── middleware/      # JWT auth, RBAC, event ownership, sanitization, rate limiting
-│   │   ├── models/          # 12 Mongoose schemas & indexes (incl. RevokedToken)
-│   │   ├── orchestration/   # Deterministic validators, 3-cycle orchestrator, simulation runner
-│   │   ├── routes/          # REST API endpoints (auth, dashboard, events, workspace/*, admin)
-│   │   ├── services/        # Auth service & Open-Meteo weather contingency service
-│   │   ├── sockets/         # Authenticated Socket.IO event:<id> rooms
-│   │   ├── utils/           # Structured logger & activity logger
-│   │   └── validators/      # Zod request & structured AI output schemas
-│   └── tests/               # Integration, security, and multi-agent orchestration tests
+│   │   ├── agents/          # Mastermind, Workhorse, Devil's Advocate, layout_optimizer
+│   │   ├── config/          # Env config (incl. GROQ_MODEL & GROQ_SIMULATION_MODEL)
+│   │   ├── contracts/       # Shared execution & plan JSON contracts
+│   │   ├── execution/       # Async execution lifecycle & state store
+│   │   ├── groq/            # Groq HTTP client (retries, timeouts, JSON repair)
+│   │   ├── grpc/            # Tonic gRPC server implementation
+│   │   ├── observability/   # Tracing setup
+│   │   ├── orchestration/   # 3-cycle closed-loop & simulation orchestrators
+│   │   ├── runtime/         # Execution lock, cancellation & streaming coordinator
+│   │   ├── state/           # Execution state machine
+│   │   └── validators/      # Deterministic task_graph, schedule, budget & layout checks
+│   └── tests/               # Runtime, validator & orchestration tests
+├── backend-go/              # Go HTTP/REST + Socket.IO v4 gateway backend (:5000)
+│   ├── Dockerfile           # Multi-stage Go production image
+│   ├── cmd/
+│   │   ├── seed/            # Idempotent demo account & sample event seeder
+│   │   └── server/          # Main HTTP + Socket.IO server entrypoint
+│   ├── internal/
+│   │   ├── agentclient/     # gRPC client wrapper for agent-runtime-rust
+│   │   ├── auth/            # JWT signing/verification & bcrypt helpers
+│   │   ├── config/          # Environment loading & validation
+│   │   ├── database/        # MongoDB driver & EmbeddedDocument -> bson.M registry
+│   │   ├── handlers/        # Auth, dashboard, events, workspace, reports & admin handlers
+│   │   ├── middleware/      # Auth, RBAC, event ownership, sanitization & rate limiting
+│   │   ├── models/          # 12 MongoDB structs & typed DTOs (incl. SimulationComparison)
+│   │   ├── routes/          # Gin route registration
+│   │   ├── services/        # Business logic & Open-Meteo weather service
+│   │   ├── sockets/         # Authenticated Socket.IO v4 gateway (event:<id> rooms)
+│   │   └── utils/           # Activity logging & helpers
+│   ├── proto/agentv1/       # Generated Go protobuf/gRPC bindings
+│   └── tests/               # Route & live Go <-> Rust gRPC interop tests
+├── backend/                 # Legacy Node.js/Express backend (temporary migration reference)
 ├── docs/                    # Complete technical documentation suite (18 guides)
 ├── frontend/
 │   ├── Dockerfile           # Multi-stage Vite build + Nginx 1.27 Alpine image
 │   ├── nginx.conf           # SPA fallback + /api/ & /socket.io/ reverse proxy
 │   ├── public/              # Static assets (ts_logo.png, models/humanoid-robot.glb)
 │   └── src/
-│       ├── components/      # InteractiveRobot, ProtectedRoute, and shared UI primitives
+│       ├── components/      # GhostFibers, DitherVeil, InteractiveRobot, ProtectedRoute, UI primitives
 │       ├── features/        # 11 Event Workspace tab modules + Digital Twin utilities
-│       ├── hooks/           # useAuth, useTheme, useDebounce
+│       ├── hooks/           # useAuth, useTheme, useDebounce, usePageMeta
 │       ├── layouts/         # Responsive collapsible operations shell
 │       ├── pages/           # Landing, Auth, Dashboard, Create Event, Workspace, Admin
 │       ├── services/        # Typed fetch API client & Socket.IO singleton
 │       ├── test/            # RTL workflow & axe-core accessibility test suites
 │       ├── types/           # TypeScript domain interfaces
 │       └── utils/           # Currency, date, and sanitized CSV/PDF export helpers
-├── k8s/                     # Production-ready Kubernetes & Kustomize manifests
-└── docker-compose.yml       # 3-service local container stack (mongodb, backend, frontend)
+├── k8s/                     # Production-ready Kubernetes & Kustomize manifests (incl. agent-runtime/)
+├── start-all.ps1            # Windows PowerShell launcher for Rust runtime, Go backend & frontend
+├── start-all.bat            # Windows CMD launcher wrapper
+└── docker-compose.yml       # 4-service local stack (mongodb, agent-runtime, backend, frontend)
 ```
 
 ---
@@ -175,41 +199,47 @@ ThreeShots/
 
 ### 1. Prerequisites
 
+- **Go** 1.26+
+- **Rust** (stable) + **Cargo**
 - **Node.js** 20+ and **npm**
 - **MongoDB** 7.x (local instance or MongoDB Atlas connection string)
-- **Groq API Key** (for live multi-agent planning and AI layout optimization)
+- **Groq API Key** (for live multi-agent planning, What-If simulation, and AI layout optimization)
 
 ### 2. Environment Setup
 
-Create `backend/.env` from `backend/.env.example`:
-
 ```bash
-cp backend/.env.example backend/.env
+cp agent-runtime-rust/.env.example agent-runtime-rust/.env
+cp backend-go/.env.example backend-go/.env
+cp frontend/.env.example frontend/.env   # optional when using default http://localhost:5000 in dev
 ```
 
-Create `frontend/.env` from `frontend/.env.example` (optional when using default `http://localhost:5000` in dev):
-
-```bash
-cp frontend/.env.example frontend/.env
-```
+Set `GROQ_API_KEY` (and optionally `GROQ_PLANNING_API_KEY` and `GROQ_SIMULATION_MODEL`) in `agent-runtime-rust/.env`, and `MONGODB_URI` / `JWT_SECRET` in `backend-go/.env`.
 
 ### 3. Install & Run Locally
 
 ```bash
-# Install dependencies
-cd backend && npm install
-cd ../frontend && npm install
+# Install frontend dependencies
+cd frontend && npm install
+cd ..
 
-# Start both backend and frontend together (Windows)
-.\start-all.ps1   # PowerShell
+# Optionally seed demo accounts (idempotent)
+cd backend-go && go run ./cmd/seed
+cd ..
+
+# Start Rust runtime, Go backend, and React frontend together (Windows)
+.\start-all.ps1   # PowerShell (auto-resolves cargo.exe & go.exe paths)
 start-all.bat     # Command Prompt
 
 # Or start each service manually in separate terminals:
-# Terminal 1 - Start backend dev server (http://localhost:5000)
-cd backend
-npm run dev
+# Terminal 1 - Rust Agent Runtime (internal gRPC on 127.0.0.1:50051)
+cd agent-runtime-rust
+cargo run
 
-# Terminal 2 - Start frontend dev server (http://localhost:5173)
+# Terminal 2 - Go Backend API + Socket.IO v4 (http://localhost:5000)
+cd backend-go
+go run ./cmd/server
+
+# Terminal 3 - React Frontend dev server (http://localhost:5173)
 cd frontend
 npm run dev
 ```
@@ -222,19 +252,19 @@ For full setup details and production build commands, see [Installation Guide](d
 
 ### Docker Compose
 
-ThreeShots includes multi-stage Dockerfiles (`backend/Dockerfile`, `frontend/Dockerfile`), Nginx reverse-proxy config (`frontend/nginx.conf`), and `docker-compose.yml` (`mongodb`, `backend`, `frontend`):
+ThreeShots includes multi-stage Dockerfiles (`agent-runtime-rust/Dockerfile`, `backend-go/Dockerfile`, `frontend/Dockerfile`), Nginx reverse-proxy config (`frontend/nginx.conf`), and `docker-compose.yml` (`mongodb`, `agent-runtime`, `backend`, `frontend`):
 
 ```bash
 # 1. Create Docker env file and set a strong >=32-char JWT_SECRET + Groq API keys
 cp .env.docker.example .env.docker
 
-# 2. Build and start MongoDB, Backend API, and Nginx Frontend (http://localhost:8080)
+# 2. Build and start MongoDB, Rust Agent Runtime, Go Backend API, and Nginx Frontend (http://localhost:8080)
 docker compose --env-file .env.docker up -d --build
 ```
 
 ### Kubernetes (`k8s/`)
 
-Kustomize manifests live in `k8s/` with Namespace, ConfigMap, Secrets template, MongoDB PVC + Deployment, non-root Backend Deployment, Frontend Deployment, NGINX Ingress, and HPAs:
+Kustomize manifests live in `k8s/` with Namespace, ConfigMap, Secrets template, MongoDB PVC + Deployment, internal `agent-runtime` Deployment + Service, non-root Go `backend` Deployment + Service, Frontend Deployment + Service, NGINX Ingress, and HPAs:
 
 ```bash
 kubectl apply -k k8s/
@@ -248,18 +278,18 @@ See [Deployment Guide](docs/DEPLOYMENT.md) and [Kubernetes Guide](docs/KUBERNETE
 ## Verification & Testing
 
 ```bash
-# Backend checks (format, lint, typecheck, build, integration & coverage tests)
-cd backend
-npm run format:check
-npm run lint
-npm run typecheck
-npm run build
-npm run test:coverage
+# Rust Agent Runtime checks
+cd agent-runtime-rust
+cargo check --tests
+cargo test
+
+# Go Backend checks
+cd backend-go
+go build ./...
+go test -v ./...
 
 # Frontend checks (format, lint, typecheck, production bundle, RTL + axe-core tests)
 cd frontend
-npm run format:check
-npm run lint
 npm run typecheck
 npm run build
 npm run test:coverage
@@ -283,8 +313,8 @@ Start with **[docs/README.md](docs/README.md)** for the guided developer reading
 | **Tech Stack** | [docs/TECH_STACK.md](docs/TECH_STACK.md) | Verified frameworks, libraries, and versions |
 | **Database** | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 12 Mongoose schemas, indexes, and ER diagram |
 | **API** | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST API endpoints, auth rules, and payload examples |
-| **Frontend** | [docs/FRONTEND_DOCUMENTATION.md](docs/FRONTEND_DOCUMENTATION.md) | React routing, TanStack Query, 11 workspace tabs, and theming |
-| **Backend** | [docs/BACKEND_DOCUMENTATION.md](docs/BACKEND_DOCUMENTATION.md) | Express layers, Groq client, orchestrator, and validators |
+| **Frontend** | [docs/FRONTEND_DOCUMENTATION.md](docs/FRONTEND_DOCUMENTATION.md) | React routing, TanStack Query, `GhostFibers`, `DitherVeil`, 11 workspace tabs, and theming |
+| **Backend** | [docs/BACKEND_DOCUMENTATION.md](docs/BACKEND_DOCUMENTATION.md) | Go backend, Rust gRPC agent runtime, validators, and legacy Express reference |
 | **Auth** | [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) | Registration, `HS256` JWT, `RevokedToken` logout, and RBAC |
 | **Security** | [docs/SECURITY.md](docs/SECURITY.md) | Implemented security controls and production recommendations |
 | **Installation** | [docs/INSTALLATION.md](docs/INSTALLATION.md) | Local environment setup and production build commands |

@@ -1,6 +1,6 @@
 # Technology Stack
 
-All technologies listed below are verified directly against `backend/package.json`, `frontend/package.json`, `docker-compose.yml`, and `k8s/`.
+All technologies listed below are verified directly against `backend-go/go.mod`, `agent-runtime-rust/Cargo.toml`, `frontend/package.json`, `docker-compose.yml`, and `k8s/`. Legacy Node.js/Express reference packages remain in `backend/package.json`.
 
 ---
 
@@ -8,7 +8,9 @@ All technologies listed below are verified directly against `backend/package.jso
 
 | Technology | Version | Purpose & Where Used |
 |---|---|---|
-| **TypeScript** | `^5.7.2` | End-to-end static typing across `backend/src/` and `frontend/src/`. |
+| **TypeScript** | `^5.7.2` | Static typing across `frontend/src/` (and legacy reference `backend/src/`). |
+| **Go** | `1.26.0` | Main HTTP/REST backend, MongoDB persistence, auth/RBAC, Socket.IO v4 gateway, and gRPC client (`backend-go/`). |
+| **Rust** | Stable | Dedicated multi-agent orchestration runtime, deterministic validators, and Groq API client (`agent-runtime-rust/`). |
 | **JavaScript (ESM)** | ES2022+ | Runtime module format (`"type": "module"` in both `backend` and `frontend`) and config files (`eslint.config.mjs`, `tailwind.config.js`). |
 | **CSS / HTML5** | — | CSS custom properties theme tokens (`frontend/src/index.css`) and SPA shell (`frontend/index.html`). |
 
@@ -30,6 +32,7 @@ All technologies listed below are verified directly against `backend/package.jso
 | **React Flow (`@xyflow/react`)** | `^12.3.5` | Draggable 3-agent orchestration DAG with zoom/lock controls in `AgentControlCenterTab.tsx`. |
 | **Recharts** | `^2.15.0` | Budget allocation vs. actual spend charts and post-event analytics visualizations. |
 | **Three.js + React Three Fiber + Drei** | `^0.170.0` / `^8.17.10` / `^9.117.3` | Rigged 3D humanoid robot (`InteractiveRobot.tsx`) and Digital Twin 3D venue preview (`DigitalTwinTab.tsx`). |
+| **`ogl`** | `^1.0.11` | WebGL2 renderer backing the transparent `<DitherVeil />` component on the desktop landing page (`DitherVeil.tsx`). |
 | **jsPDF + `jspdf-autotable`** | `^4.2.1` / `^5.0.9` | Client-side multi-section PDF report generation (`ReportsTab.tsx`). |
 | **`qrcode.react`** | `^4.2.0` | Renders scannable QR codes for guest `invitationId` passes (`GuestsTab.tsx`). |
 | **`socket.io-client`** | `^4.8.1` | Authenticated real-time event room updates (`frontend/src/services/socket.ts`). |
@@ -37,16 +40,27 @@ All technologies listed below are verified directly against `backend/package.jso
 
 ---
 
-## 3. Backend Frameworks & Libraries
+## 3. Backend & Multi-Agent Runtime Libraries
+
+### Go Backend (`backend-go/go.mod`)
 
 | Technology | Version | Purpose & Where Used |
 |---|---|---|
-| **Node.js** | 20+ (Docker uses `node:20-alpine`) | Backend JavaScript runtime. |
-| **Express (`express`)** | `^4.21.2` | REST API routing, middleware pipeline, and error handling (`backend/src/app.ts`). |
-| **Socket.IO (`socket.io`)** | `^4.8.1` | Authenticated WebSocket server and `event:<id>` room broadcasting (`backend/src/sockets/socketServer.ts`). |
-| **Zod** | `^4.6.7` | Request validation, environment schema validation (`env.ts`), and LLM output parsing. |
-| **`date-fns`** | `^4.1.0` | Multi-day preparation date calculations in `orchestrator.ts` and `seed.ts`. |
-| **`dotenv`** | `^16.4.7` | Loads `.env` variables during local development (`backend/src/config/env.ts`). |
+| **Gin (`github.com/gin-gonic/gin`)** | `v1.10.0` | HTTP routing, middleware pipeline, and JSON responses. |
+| **Socket.IO (`github.com/zishang520/socket.io/servers/socket/v3`)** | `v3.0.0` | Socket.IO v4-compatible WebSocket server and `event:<id>` rooms. |
+| **MongoDB Go Driver (`go.mongodb.org/mongo-driver`)** | `v1.17.3` | Persistence with custom `bsontype.EmbeddedDocument -> bson.M` registry. |
+| **`google.golang.org/grpc` & `protobuf`** | `v1.71.0` / `v1.36.5` | Internal gRPC client to `agent-runtime-rust` (`proto/agentv1`). |
+| **`golang-jwt/jwt/v5` & `golang.org/x/crypto`** | `v5.2.2` / `v0.50.0` | `HS256` JWT signing/verification and `bcrypt` password hashing. |
+| **`github.com/joho/godotenv`** | `v1.5.1` | Loads `.env` during local development. |
+
+### Rust Agent Runtime (`agent-runtime-rust/`)
+
+| Technology | Purpose & Where Used |
+|---|---|
+| **Tokio** | Async task runtime, channels, timeouts, and cancellation. |
+| **Tonic (`0.12`) & Prost (`0.13`)** | Internal gRPC server (`threeshots.agent.v1.AgentRuntimeService`) and Protobuf codegen. |
+| **Reqwest (Rustls)** | Async HTTPS client for Groq Chat Completions API. |
+| **Serde / `serde_json` / Thiserror / Tracing / UUID** | Structured JSON contracts, typed errors, structured logging, and execution IDs. |
 
 ---
 
@@ -63,8 +77,8 @@ All technologies listed below are verified directly against `backend/package.jso
 
 | Technology / Service | Purpose & Where Used |
 |---|---|
-| **Groq API (`api.groq.com`)** | OpenAI-compatible chat completions endpoint used by `groqClient.ts` with configurable `GROQ_MODEL` (default `openai/gpt-oss-120b`). |
-| **Open-Meteo API** | Free geocoding and 16-day daily weather forecast API (`backend/src/services/weatherService.ts`) for outdoor events. |
+| **Groq API (`api.groq.com`)** | OpenAI-compatible chat completions endpoint called from `agent-runtime-rust/src/groq/` with `GROQ_MODEL` (default `openai/gpt-oss-120b`) for planning/layout and `GROQ_SIMULATION_MODEL` (e.g., `qwen/qwen3.8-27b`, falling back to `GROQ_MODEL`) for What-If simulations. |
+| **Open-Meteo API** | Free geocoding and 16-day daily weather forecast API (`backend-go/internal/services/`) for outdoor events. |
 
 ---
 

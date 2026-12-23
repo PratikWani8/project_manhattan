@@ -45,18 +45,18 @@ flowchart LR
   - `@fullcalendar/react` for interactive event scheduling.
   - `recharts` for budget and analytics charts.
   - `three`, `@react-three/fiber`, and `@react-three/drei` for the landing page 3D robot and Digital Twin 3D venue preview.
+  - Custom WebGL2 `<GhostFibers />` background and `ogl`-powered transparent `<DitherVeil />` (desktop only) on the dark-mode-locked `LandingPage.tsx`.
 
 ---
 
-## 3. Backend Architecture
+## 3. Backend & Agent Runtime Architecture
 
-- **Runtime**: Node.js + Express 4 + TypeScript (`backend/src/`).
-- **Layered Structure**:
-  - **Entry (`index.ts`, `app.ts`)**: Configures `trust proxy`, `helmet`, `cors`, `express.json({ limit: '2mb' })`, `sanitizeInput`, rate limiters, REST routes, and the HTTP + Socket.IO server.
-  - **Middleware (`middleware/`)**: JWT authentication & revocation check (`auth.ts`), role guard (`requireRole`), strict per-event ownership (`eventOwnership.ts`), ObjectId validation (`validateObjectId.ts`), NoSQL/prototype-pollution stripping (`sanitizeInput.ts`), rate limiting (`rateLimiter.ts`), and centralized error handling (`errorHandler.ts`).
-  - **Routes (`routes/`)**: Modular Express routers for `auth`, `dashboard`, `events`, `admin`, and 9 workspace sub-routers under `routes/workspace/`.
-  - **Agents & Orchestration (`agents/`, `orchestration/`)**: Runs in-process inside the backend—no separate AI microservice container is needed.
-  - **Services & Utils (`services/`, `utils/`)**: `authService.ts`, `weatherService.ts`, `activityLogger.ts`, `logger.ts`.
+- **Go Backend (`backend-go/`)**: Gin 1.10 HTTP/REST API + Socket.IO v4 gateway (`zishang520/socket.io/servers/socket/v3`) + official MongoDB Go Driver (`v1.17.3`) + internal gRPC client (`google.golang.org/grpc`).
+  - **Entry (`cmd/server/main.go`, `cmd/seed/main.go`)**: Loads config, connects MongoDB with a custom `bsontype.EmbeddedDocument -> bson.M` registry, initializes the gRPC client to `agent-runtime-rust`, mounts Gin routes and Socket.IO handlers, and listens on `PORT`.
+  - **Middleware (`internal/middleware/`)**: `HS256` JWT verification & `RevokedToken` check, RBAC, strict `event.ownerId` ownership enforcement, input sanitization, rate limiting, and error handling.
+  - **Handlers & Services (`internal/handlers/`, `internal/services/`)**: Auth, dashboard, events, 9 workspace modules, admin, and Open-Meteo weather contingency service.
+- **Rust Multi-Agent Runtime (`agent-runtime-rust/`)**: Tokio + Tonic gRPC server (`threeshots.agent.v1.AgentRuntimeService`, internal port `50051`) owning Mastermind, Workhorse, Devil's Advocate, `layout_optimizer`, deterministic validators (`task_graph`, `schedule`, `budget`, `layout`), Groq HTTP client, correction loops, timeouts, and cancellation.
+- **Legacy Reference (`backend/`)**: Express 4 + TypeScript + Mongoose backend kept temporarily as a migration reference.
 
 ---
 
@@ -88,7 +88,7 @@ flowchart TD
     Gate -->|"No & Cycle == 3"| Manual["Persist Plan -> status: planned\nverificationStatus: requires_manual_review"]
 ```
 
-- **Separate Planning API Key**: Multi-agent planning (`mastermind.ts`, `workhorse.ts`, `devilsAdvocate.ts`) resolves `GROQ_PLANNING_API_KEY` first (falling back to `GROQ_API_KEY`), while other AI features such as `layoutOptimizer.ts` use `GROQ_API_KEY`.
+- **Dedicated Keys & Models**: Multi-agent planning (`mastermind`, `workhorse`, `devils_advocate`) resolves `GROQ_PLANNING_API_KEY` first (falling back to `GROQ_API_KEY`) with `GROQ_MODEL` (default `openai/gpt-oss-120b`). What-If Simulation (`RunSimulation`) uses `GROQ_SIMULATION_MODEL` (e.g., `qwen/qwen3.8-27b`, falling back to `GROQ_MODEL`). Other AI features such as `layout_optimizer` use `GROQ_API_KEY`.
 - **Prompt Injection Defense**: Untrusted user strings (`name`, `description`, `location`, requirements) are delimited in `<event_data>` / `<untrusted_event_context>` blocks with explicit system instructions not to treat data fields as commands.
 
 ---

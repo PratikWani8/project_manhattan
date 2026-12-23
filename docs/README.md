@@ -2,7 +2,7 @@
 
 Welcome to the **ThreeShots** technical documentation—*Three Agents. One Perfectly Planned Event.*
 
-ThreeShots is an AI multi-agent event intelligence and management platform built with React, TypeScript, Express, MongoDB, Socket.IO, and Groq LLM orchestration.
+ThreeShots is an AI multi-agent event intelligence and management platform built with React, TypeScript, a **Go** backend (`backend-go/`), a **Rust** multi-agent gRPC runtime (`agent-runtime-rust/`), MongoDB, Socket.IO v4, and Groq LLM orchestration.
 
 ---
 
@@ -31,8 +31,8 @@ ThreeShots is an AI multi-agent event intelligence and management platform built
 ### Engineering & Reference
 | Document | Description |
 |---|---|
-| [FRONTEND_DOCUMENTATION.md](./FRONTEND_DOCUMENTATION.md) | React routing, TanStack Query, 11 workspace tabs, styling tokens, and accessibility. |
-| [BACKEND_DOCUMENTATION.md](./BACKEND_DOCUMENTATION.md) | Express layers, orchestration engine, deterministic validators, and external clients. |
+| [FRONTEND_DOCUMENTATION.md](./FRONTEND_DOCUMENTATION.md) | React routing, TanStack Query, `GhostFibers` / `DitherVeil` landing visuals, 11 workspace tabs, theming, and accessibility. |
+| [BACKEND_DOCUMENTATION.md](./BACKEND_DOCUMENTATION.md) | Go backend, Rust gRPC orchestration runtime, deterministic validators, and legacy Express reference. |
 | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | Mongoose schemas, field constraints, indexes, and ER diagram. |
 | [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) | REST endpoints for auth, dashboard, events, workspace modules, and admin console. |
 

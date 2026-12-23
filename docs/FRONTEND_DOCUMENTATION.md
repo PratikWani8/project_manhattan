@@ -12,6 +12,8 @@ frontend/src/
 ├── main.tsx                 # ReactDOM root mount
 ├── index.css                # Tailwind directives + Light/Dark CSS custom properties
 ├── components/
+│   ├── DitherVeil.tsx       # ogl WebGL2 dither reveal visual (transparent mode, #c2abd8 paper) on desktop landing page
+│   ├── GhostFibers.tsx      # WebGL2 animated ribbon-fiber background scoped exclusively to LandingPage
 │   ├── InteractiveRobot.tsx # Rigged 3D GLB humanoid robot with Head-bone cursor tracking
 │   ├── ProtectedRoute.tsx   # Auth + optional role ('admin') route guard
 │   └── ui/                  # Reusable BrandLogo, EmptyState, MetricCard, Modal, StatusBadge, ThemeToggle
@@ -70,13 +72,14 @@ All pages use `React.lazy` with a `<Suspense fallback={<PageLoader />}>` boundar
 - **`VendorsTab.tsx`**: 7-category vendor quote tracker.
 - **`RiskAnalysisTab.tsx`**: Filterable risk matrix + live Open-Meteo weather forecast card for outdoor events.
 - **`DigitalTwinTab.tsx` & `digitalTwinUtils.ts`**: Interactive 2D drag-and-drop venue planner, crowd density & overlap alerts, Three.js 3D preview, and **Optimize with AI** button.
-- **`SimulationTab.tsx`**: What-if constraint editor, side-by-side comparison metrics, and **Approve & Apply** workflow.
+- **`SimulationTab.tsx`**: What-if constraint editor, side-by-side comparison metrics (with defensive `Array.isArray(sim.comparison.warnings)` guard), and **Approve & Apply** workflow.
 - **`ReportsTab.tsx`**: `jsPDF` + `jspdf-autotable` multi-section PDF export and formula-injection-sanitized CSV export.
 
 ---
 
 ## 5. Styling System & Accessibility
 
-- **Theme Tokens**: Semantic RGB CSS variables (`--ts-canvas`, `--ts-sidebar`, `--ts-card`, `--ts-accent`, `--ts-success`, `--ts-warning`, `--ts-danger`) defined in `frontend/src/index.css` and mapped in `frontend/tailwind.config.js`. Light Mode is default; Dark Mode uses `.dark` on `<html>`.
+- **Theme Tokens**: Semantic RGB CSS variables (`--ts-canvas`, `--ts-sidebar`, `--ts-card`, `--ts-accent`, `--ts-success`, `--ts-warning`, `--ts-danger`) defined in `frontend/src/index.css` and mapped in `frontend/tailwind.config.js`. App/dashboard pages default to Light Mode with a `<ThemeToggle />` persisting `.dark` on `<html>`. The **Landing Page (`LandingPage.tsx`) only** is locked to dark mode via a `.dark` class on its root container (without altering `localStorage` or the dashboard theme) and omits `<ThemeToggle />`.
+- **Landing Page Visuals**: `<GhostFibers />` renders strictly on `LandingPage.tsx` (`lightMode={false}`) as a fixed pointer-events-none background. `<DitherVeil />` renders on the right side of the `#event-types` section on desktop (`hidden lg:col-span-5 lg:block`) with `transparent` premultiplied alpha and `paperColor="#c2abd8"`. Both components safely guard WebGL2, `ResizeObserver`, and `IntersectionObserver` for `jsdom` test compatibility.
 - **Reduced Motion**: Wrapped in `<MotionConfig reducedMotion="user">`; `InteractiveRobot.tsx` also respects `prefers-reduced-motion`.
 - **Accessibility**: `eslint-plugin-jsx-a11y` in lint rules and automated `axe-core` WCAG assertions across pages and tabs in `frontend/src/test/`.
