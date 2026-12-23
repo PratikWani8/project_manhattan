@@ -50,7 +50,7 @@ Internet / Local Client
 ```
 
 - **`frontend` (`k8s/frontend/`)**: Serves the built React + Vite SPA, static assets, and 3D `.glb` robot via `nginx:1.27-alpine` on port `80`. `frontend/nginx.conf` also proxies `/api/` and `/socket.io/` to `http://backend:5000`, which resolves via Kubernetes internal DNS (`backend.threeshots.svc.cluster.local:5000`) when accessed directly via `port-forward`.
-- **`backend` (`k8s/backend/`)**: Express + TypeScript + Socket.IO API and AI agent orchestrator running as non-root `node` (`UID 1000`) on port `5000` with `/api/health` readiness, liveness, and startup probes.
+- **`backend` (`k8s/backend/`)**: Go backend (Gin + MongoDB Driver + Socket.IO v4 gateway + gRPC client) running as non-root `UID 1000` on port `5000` with `/api/health` readiness, liveness, and startup probes.
 - **`mongodb` (`k8s/database/`)**: Single-replica `mongo:7` database backed by a `5Gi` `PersistentVolumeClaim` (`mongodb-data-pvc`) and exposed internally only via `ClusterIP` on port `27017`.
 
 ---
@@ -78,8 +78,11 @@ Install the following tools locally:
 Build the backend and frontend images from the repository root using the existing Dockerfiles:
 
 ```bash
-# Build the backend image
-docker build -t threeshots-backend:latest ./backend
+# Build the Rust agent runtime image
+docker build -t threeshots-agent-runtime:latest ./agent-runtime-rust
+
+# Build the Go backend image
+docker build -t threeshots-backend:latest ./backend-go
 
 # Build the frontend image (empty VITE_API_URL uses relative /api & /socket.io paths)
 docker build --build-arg VITE_API_URL="" -t threeshots-frontend:latest ./frontend
@@ -162,7 +165,7 @@ Create your real secret locally before deploying:
    ```
 2. Replace every `CHANGE_ME_*` value in `k8s/secrets.yaml`:
    - `MONGODB_URI`: `mongodb://mongodb.threeshots.svc.cluster.local:27017/threeshots` (or your managed MongoDB Atlas connection string)
-   - `JWT_SECRET`: strong random secret of at least 32 characters (required by `backend/src/config/env.ts` in production)
+   - `JWT_SECRET`: strong random secret of at least 32 characters (required in production)
    - `GROQ_API_KEY`: your Groq API key for general AI features
    - `GROQ_PLANNING_API_KEY`: your dedicated Groq API key for multi-agent planning (or the same key if sharing quota)
 
@@ -196,11 +199,7 @@ kubectl apply -f k8s/secrets.yaml
 kubectl rollout restart deployment/backend -n threeshots
 ```
 
-Optional: seed demo accounts after MongoDB and the backend are running:
-
-```bash
-kubectl exec -it deployment/backend -n threeshots -- node dist/scripts/seed.js
-```
+Optional: seed demo accounts after MongoDB and the backend are running (using `go run ./cmd/seed` locally against a port-forwarded MongoDB service, or via your compiled seed binary).
 
 ### Accessing the Application Locally via Port-Forwarding
 

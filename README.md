@@ -51,7 +51,6 @@ ThreeShots uses a **polyglot architecture**:
 - **Frontend (`frontend/`)**: Existing React 18 + TypeScript + Vite SPA (REST + Socket.IO v4).
 - **Main Backend (`backend-go/`)**: Go (Gin + MongoDB Driver + Socket.IO v4 gateway + gRPC client) owning auth, RBAC, REST APIs, MongoDB persistence, and real-time event forwarding.
 - **Multi-Agent Orchestration Runtime (`agent-runtime-rust/`)**: Rust (Tokio + Tonic gRPC + Prost + Reqwest) owning Mastermind, Workhorse, Devil's Advocate, deterministic validation, Groq API execution, correction loops, timeouts, and cancellation.
-- **Legacy Reference (`backend/`)**: Preserved temporarily as a migration reference until full live MongoDB/Groq regression sign-off.
 
 ```mermaid
 flowchart LR
@@ -109,7 +108,7 @@ See [Features](docs/FEATURES.md) for implementation status across every capabili
 
 - **Authentication & Revocation**: `bcryptjs` (`12` rounds), `HS256` JWTs (`24h` expiry, `jti` UUID), and MongoDB TTL-backed `RevokedToken` enforcement across both REST and Socket.IO handshakes.
 - **IDOR & Ownership Isolation**: `verifyEventOwnership` validates ObjectIds and enforces `event.ownerId === req.user.id` on every `/api/events/:id/*` endpoint and Socket.IO room join.
-- **Input & Export Hardening**: `helmet`, `cors` allowlist (`FRONTEND_URL`), `express.json({ limit: '2mb' })`, recursive `sanitizeInput` (stripping `$`, `.`, `__proto__`, `constructor`, `prototype`), Zod runtime validation, tiered `express-rate-limit` rules, and CSV/PDF sanitization.
+- **Input & Export Hardening**: CORS allowlist (`FRONTEND_URL`), JSON body limits, recursive input sanitization (stripping `$`, `.`, `__proto__`, `constructor`, `prototype`), runtime schema validation, tiered rate limiting, and CSV/PDF formula-injection sanitization.
 
 See [Security](docs/SECURITY.md) and [Authentication](docs/AUTHENTICATION.md) for the complete security audit.
 
@@ -124,7 +123,7 @@ See [Security](docs/SECURITY.md) and [Authentication](docs/AUTHENTICATION.md) fo
 | **Agent Runtime** | Rust (stable), Tokio, Tonic 0.12 (gRPC), Prost 0.13 (Protobuf), Reqwest (Rustls), Serde, Thiserror, Tracing, UUID |
 | **Database** | MongoDB 7 (12 preserved collections with compound & TTL indexes) |
 | **AI & External APIs** | Groq Chat Completions API (`GROQ_MODEL`, default `openai/gpt-oss-120b`; `GROQ_SIMULATION_MODEL` for What-If simulation, e.g. `qwen/qwen3.8-27b`), Open-Meteo Geocoding, Forecast & Archive APIs |
-| **Testing & Quality** | `go test`, `cargo test`, Vitest, React Testing Library, `jsdom`, `axe-core`, ESLint (`jsx-a11y`), Prettier (plus legacy Supertest + `mongodb-memory-server` suite in `backend/`) |
+| **Testing & Quality** | `go test`, `cargo test`, Vitest, React Testing Library, `jsdom`, `axe-core`, ESLint (`jsx-a11y`), Prettier |
 | **Infrastructure** | Docker, Docker Compose, Nginx 1.27 Alpine, Kubernetes + Kustomize (`k8s/`) |
 
 See [Tech Stack](docs/TECH_STACK.md) for exact versions and module usage.
@@ -171,7 +170,6 @@ ThreeShots/
 │   │   └── utils/           # Activity logging & helpers
 │   ├── proto/agentv1/       # Generated Go protobuf/gRPC bindings
 │   └── tests/               # Route & live Go <-> Rust gRPC interop tests
-├── backend/                 # Legacy Node.js/Express backend (temporary migration reference)
 ├── docs/                    # Complete technical documentation suite (18 guides)
 ├── frontend/
 │   ├── Dockerfile           # Multi-stage Vite build + Nginx 1.27 Alpine image
@@ -311,10 +309,10 @@ Start with **[docs/README.md](docs/README.md)** for the guided developer reading
 | **Architecture** | [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | 3-tier & multi-agent architecture with Mermaid diagrams |
 | **Data Flow** | [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | Request, Socket.IO orchestration, simulation, and layout flows |
 | **Tech Stack** | [docs/TECH_STACK.md](docs/TECH_STACK.md) | Verified frameworks, libraries, and versions |
-| **Database** | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 12 Mongoose schemas, indexes, and ER diagram |
+| **Database** | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 12 MongoDB collections, indexes, and ER diagram |
 | **API** | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST API endpoints, auth rules, and payload examples |
 | **Frontend** | [docs/FRONTEND_DOCUMENTATION.md](docs/FRONTEND_DOCUMENTATION.md) | React routing, TanStack Query, `GhostFibers`, `DitherVeil`, 11 workspace tabs, and theming |
-| **Backend** | [docs/BACKEND_DOCUMENTATION.md](docs/BACKEND_DOCUMENTATION.md) | Go backend, Rust gRPC agent runtime, validators, and legacy Express reference |
+| **Backend** | [docs/BACKEND_DOCUMENTATION.md](docs/BACKEND_DOCUMENTATION.md) | Go backend, Rust gRPC agent runtime, and deterministic validators |
 | **Auth** | [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) | Registration, `HS256` JWT, `RevokedToken` logout, and RBAC |
 | **Security** | [docs/SECURITY.md](docs/SECURITY.md) | Implemented security controls and production recommendations |
 | **Installation** | [docs/INSTALLATION.md](docs/INSTALLATION.md) | Local environment setup and production build commands |

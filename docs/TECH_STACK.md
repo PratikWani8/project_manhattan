@@ -1,6 +1,6 @@
 # Technology Stack
 
-All technologies listed below are verified directly against `backend-go/go.mod`, `agent-runtime-rust/Cargo.toml`, `frontend/package.json`, `docker-compose.yml`, and `k8s/`. Legacy Node.js/Express reference packages remain in `backend/package.json`.
+All technologies listed below are verified directly against `backend-go/go.mod`, `agent-runtime-rust/Cargo.toml`, `frontend/package.json`, `docker-compose.yml`, and `k8s/`.
 
 ---
 
@@ -8,7 +8,7 @@ All technologies listed below are verified directly against `backend-go/go.mod`,
 
 | Technology | Version | Purpose & Where Used |
 |---|---|---|
-| **TypeScript** | `^5.7.2` | Static typing across `frontend/src/` (and legacy reference `backend/src/`). |
+| **TypeScript** | `^5.7.2` | Static typing across `frontend/src/`. |
 | **Go** | `1.26.0` | Main HTTP/REST backend, MongoDB persistence, auth/RBAC, Socket.IO v4 gateway, and gRPC client (`backend-go/`). |
 | **Rust** | Stable | Dedicated multi-agent orchestration runtime, deterministic validators, and Groq API client (`agent-runtime-rust/`). |
 | **JavaScript (ESM)** | ES2022+ | Runtime module format (`"type": "module"` in both `backend` and `frontend`) and config files (`eslint.config.mjs`, `tailwind.config.js`). |
@@ -69,7 +69,7 @@ All technologies listed below are verified directly against `backend-go/go.mod`,
 | Technology | Version | Purpose & Where Used |
 |---|---|---|
 | **MongoDB** | 7 (`mongo:7` in Docker/K8s) | Primary document database storing users, events, plans, logs, and revoked tokens. |
-| **Mongoose** | `^9.13.3` | Schema definitions, validation, indexes, and TTL token expiration (`backend/src/models/`). |
+| **MongoDB Go Driver** | `v1.17.3` | Connection pool, typed structs, indexes, TTL token expiration, and custom `EmbeddedDocument -> bson.M` registry (`backend-go/internal/database/`). |
 
 ---
 
@@ -86,11 +86,9 @@ All technologies listed below are verified directly against `backend-go/go.mod`,
 
 | Technology | Version | Purpose & Where Used |
 |---|---|---|
-| **`bcryptjs`** | `^2.4.3` | Password hashing (`12` salt rounds) and verification (`authService.ts`, `seed.ts`). |
-| **`jsonwebtoken`** | `^9.0.2` | `HS256` JWT signing (24h expiry, unique `jti`) and verification (`auth.ts`, `socketServer.ts`). |
-| **`helmet`** | `^8.0.0` | HTTP security headers (`backend/src/app.ts`). |
-| **`cors`** | `^2.8.5` | Origin allowlist parsed from `FRONTEND_URL` (`app.ts`, `socketServer.ts`). |
-| **`express-rate-limit`** | `^7.5.0` | Tiered rate limits for `/api`, `/api/auth`, and AI orchestration (`rateLimiter.ts`). |
+| **`golang.org/x/crypto/bcrypt`** | `v0.50.0` | Password hashing and verification (`backend-go/internal/auth/`). |
+| **`golang-jwt/jwt/v5`** | `v5.2.2` | `HS256` JWT signing (24h expiry, unique `jti`) and verification (`backend-go/internal/auth/`, `middleware/`, `sockets/`). |
+| **CORS & Input Sanitization Middleware** | Go (`backend-go/internal/middleware/`) | Origin allowlist parsed from `FRONTEND_URL`, NoSQL/prototype-pollution stripping, and tiered rate limits. |
 
 ---
 
@@ -98,12 +96,12 @@ All technologies listed below are verified directly against `backend-go/go.mod`,
 
 | Tool | Purpose & Where Used |
 |---|---|
+| **Go Toolchain (`go build` / `go test`)** | Compiles and tests `backend-go/` (`cmd/server`, `cmd/seed`, `tests/`). |
+| **Cargo (`cargo build` / `cargo test`)** | Compiles and tests `agent-runtime-rust/` (unit, validator, and orchestration tests). |
 | **Vite (`^6.0.5`)** | Frontend dev server and production bundler (`frontend/vite.config.ts`). |
-| **TSX (`^4.19.2`)** | TypeScript watch execution (`npm run dev`) and seed script runner (`backend/package.json`). |
-| **Vitest (`^2.1.x`) + `@vitest/coverage-v8`** | Unit and integration test runner + V8 coverage for both backend and frontend. |
-| **Supertest (`^7.0.0`) & `mongodb-memory-server` (`^10.1.4`)** | In-memory MongoDB HTTP/Socket.IO integration tests (`backend/tests/`). |
+| **Vitest (`^2.1.9`) + `@vitest/coverage-v8`** | Frontend unit/workflow test runner and V8 coverage. |
 | **React Testing Library + `jsdom` + `axe-core`** | Component testing and automated WCAG accessibility audits (`frontend/src/test/`). |
-| **ESLint (`^9.39.5`) + Prettier (`^3.10.2`)** | Static analysis (`eslint-plugin-jsx-a11y`, `typescript-eslint`) and code formatting. |
+| **ESLint (`^9.39.5`) + Prettier (`^3.10.2`)** | Static analysis (`eslint-plugin-jsx-a11y`, `typescript-eslint`) and code formatting for `frontend/`. |
 
 ---
 
@@ -111,6 +109,6 @@ All technologies listed below are verified directly against `backend-go/go.mod`,
 
 | Tool | Purpose & Where Used |
 |---|---|
-| **Docker & Docker Compose** | Multi-stage backend/frontend builds (`backend/Dockerfile`, `frontend/Dockerfile`) and 3-service local stack (`docker-compose.yml`). |
+| **Docker & Docker Compose** | Multi-stage builds (`agent-runtime-rust/Dockerfile`, `backend-go/Dockerfile`, `frontend/Dockerfile`) and 4-service stack (`docker-compose.yml`). |
 | **Nginx (`nginx:1.27-alpine`)** | Serves built SPA assets and proxies `/api/` and `/socket.io/` (`frontend/nginx.conf`). |
 | **Kubernetes + Kustomize** | Production-ready manifests in `k8s/` with Ingress, HPA, PVC, ConfigMap, and Secrets template. |

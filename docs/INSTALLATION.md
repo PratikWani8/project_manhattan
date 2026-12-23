@@ -1,47 +1,17 @@
 # Installation & Local Setup Guide
 
-This guide explains how to install, configure, seed, and run **ThreeShots** locally.
+This guide explains how to install, configure, seed, and run **ThreeShots** locally using the **Go backend**, **Rust multi-agent runtime**, and **React frontend**.
 
 ---
 
-## 0. Polyglot Stack Setup (Go Backend + Rust Runtime + React Frontend)
+## 1. Prerequisites
 
-Prerequisites: **Go 1.26+**, **Rust (stable) + Cargo**, **Node.js 20+**, **MongoDB 7.x**, and a **Groq API key**.
-
-```bash
-# 1. Configure environment files
-cp agent-runtime-rust/.env.example agent-runtime-rust/.env
-cp backend-go/.env.example backend-go/.env
-cp frontend/.env.example frontend/.env
-
-# Key agent-runtime-rust/.env variables:
-#   GROQ_API_KEY=gsk_...
-#   GROQ_PLANNING_API_KEY=gsk_...        # optional dedicated planning key
-#   GROQ_MODEL=openai/gpt-oss-120b       # planning & layout optimizer
-#   GROQ_SIMULATION_MODEL=qwen/qwen3.8-27b  # What-If Simulation only
-
-# 2. Seed demo accounts (optional, idempotent)
-cd backend-go && go run ./cmd/seed
-
-# 3. Run all 3 services (PowerShell on Windows; auto-resolves cargo.exe & go.exe)
-.\start-all.ps1
-
-# Or start manually in 3 terminals:
-cd agent-runtime-rust && cargo run       # Internal gRPC on 127.0.0.1:50051
-cd backend-go && go run ./cmd/server     # REST + Socket.IO v4 on http://localhost:5000
-cd frontend && npm run dev               # Vite React UI on http://localhost:5173
-```
-
----
-
-## 1. System Requirements & Prerequisites (Legacy Node Reference)
-
-- **Node.js**: v20.x or newer (matches `node:20-alpine` in `backend/Dockerfile` and `@types/node` `^22.10.2`)
-- **npm**: v10.x or newer
-- **MongoDB**: Local MongoDB 7.x instance (`mongodb://127.0.0.1:27017/threeshots`) or a MongoDB Atlas URI
-- **Git**: For cloning the repository
-- **Groq API Key**: Required to run the AI planning agents and AI venue layout optimizer (obtainable from Groq Console; without it, non-AI workspace CRUD still functions, while AI orchestration returns an explicit configuration error)
-- **Docker Desktop** *(optional)*: Required only if running via Docker Compose (`docker-compose.yml`) or Kubernetes (`k8s/`)
+- **Go** `1.26+`
+- **Rust (stable) + Cargo**
+- **Node.js** `20+` and **npm** (for the React + Vite frontend build tooling)
+- **MongoDB** `7.x` (local instance at `mongodb://127.0.0.1:27017/threeshots` or a MongoDB Atlas URI)
+- **Groq API Key** (for live multi-agent planning, What-If simulation, and AI layout optimization)
+- **Docker Desktop** *(optional)*: For Docker Compose or Kubernetes deployments
 
 ---
 
@@ -54,95 +24,83 @@ cd ThreeShots
 
 ---
 
-## 3. Install Dependencies
+## 3. Environment Configuration
 
-ThreeShots uses separate `backend/` and `frontend/` packages (there is no root `package.json`).
-
-### Backend
-```bash
-cd backend
-npm install
-```
-
-### Frontend
-```bash
-cd ../frontend
-npm install
-```
-
----
-
-## 4. Application Configuration
-
-### Backend Configuration (`backend/.env`)
-
-Copy `backend/.env.example` to `backend/.env`:
+Copy each service's `.env.example` file:
 
 ```bash
-cp backend/.env.example backend/.env
+cp agent-runtime-rust/.env.example agent-runtime-rust/.env
+cp backend-go/.env.example backend-go/.env
+cp frontend/.env.example frontend/.env
 ```
 
-Safe placeholder example for `backend/.env`:
+### Rust Agent Runtime (`agent-runtime-rust/.env`)
+
+```env
+GRPC_ADDR=127.0.0.1:50051
+AGENT_RUNTIME_TOKEN=
+GROQ_API_KEY=gsk_your_groq_api_key_here
+GROQ_PLANNING_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_SIMULATION_MODEL=qwen/qwen3.8-27b
+GROQ_TIMEOUT_MS=60000
+MAX_CORRECTION_CYCLES=3
+EXECUTION_TIMEOUT_SECS=300
+RUST_LOG=info,threeshots_agent_runtime=debug
+```
+
+- `GROQ_PLANNING_API_KEY` is used by the three planning agents (`Mastermind`, `Workhorse`, `Devil's Advocate`) and falls back to `GROQ_API_KEY` when empty.
+- `GROQ_SIMULATION_MODEL` is used **only** by What-If Simulation (`RunSimulation`) and falls back to `GROQ_MODEL` when empty.
+
+### Go Backend (`backend-go/.env`)
 
 ```env
 PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/threeshots
-JWT_SECRET=replace_with_a_strong_random_secret_at_least_32_characters
-GROQ_API_KEY=gsk_your_groq_api_key_here
-GROQ_PLANNING_API_KEY=gsk_your_optional_dedicated_planning_key_here
-GROQ_MODEL=openai/gpt-oss-120b
+JWT_SECRET=replace_with_a_strong_64_char_secret_key_for_development
 FRONTEND_URL=http://localhost:5173
-NODE_ENV=development
+ENV=development
 ENABLE_DEMO_LOGIN=true
 DEMO_ADMIN_PASSWORD=DemoAdmin@2026!
 DEMO_ORGANIZER_PASSWORD=DemoOrganizer@2026!
+AGENT_RUNTIME_ADDR=127.0.0.1:50051
+AGENT_RUNTIME_TOKEN=
+GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-**Important configuration rules enforced by `backend/src/config/env.ts`:**
-- In `NODE_ENV=production`, `JWT_SECRET` **must** be explicitly set, at least `32` characters long, and must not contain `replace_with_a_strong`.
-- `GROQ_PLANNING_API_KEY` is used exclusively by the three multi-agent planning agents (`Mastermind`, `Workhorse`, `Devil's Advocate`). If omitted, those agents fall back to `GROQ_API_KEY`. Other AI features (`layoutOptimizer`) always use `GROQ_API_KEY`.
-- `FRONTEND_URL` supports comma-separated origins for CORS (e.g., `http://localhost:5173,http://localhost:8080`).
+- In `ENV=production`, use a strong random `JWT_SECRET` of at least 32 characters and set `ENABLE_DEMO_LOGIN=false` unless running a public demo.
+- `FRONTEND_URL` supports comma-separated origins for CORS.
 
-### Frontend Configuration (`frontend/.env`)
-
-Copy `frontend/.env.example` to `frontend/.env`:
-
-```bash
-cp frontend/.env.example frontend/.env
-```
+### React Frontend (`frontend/.env`)
 
 ```env
 VITE_API_URL=http://localhost:5000
 ```
 
-> Leave `VITE_API_URL=""` when serving behind an Nginx reverse proxy (such as Docker Compose or Kubernetes) so requests use relative `/api/*` and `/socket.io/*` paths.
+> Leave `VITE_API_URL=""` when serving behind an Nginx reverse proxy (Docker Compose or Kubernetes) so requests use relative `/api/*` and `/socket.io/*` paths.
 
 ---
 
-## 5. Database Setup & Demo Seeding
-
-Ensure MongoDB is running locally on port `27017` (or set `MONGODB_URI` to your cluster), then seed the demo accounts and sample verified event:
+## 4. Install Frontend Dependencies & Seed Database
 
 ```bash
-cd backend
-npm run seed
-```
+# Install frontend dependencies
+cd frontend && npm install
+cd ..
 
-This idempotently creates/updates:
-- **Demo Platform Admin**: `admin@threeshots.demo` (password from `DEMO_ADMIN_PASSWORD`)
-- **Demo Event Organizer**: `organizer@threeshots.demo` (password from `DEMO_ORGANIZER_PASSWORD`)
-- **Sample Event**: *Vertex AI Builders Summit 2026* with tasks, schedule, 11-category budget, risks, vendors, guests, and agent execution records.
+# Optionally seed demo accounts and a sample verified event (idempotent)
+cd backend-go && go run ./cmd/seed
+cd ..
+```
 
 ---
 
-## 6. Running the Application
+## 5. Run the Application
 
-### Option A: Start Both Services Together (Windows)
-
-From the repository root, run the included launcher script:
+### Option A: Windows Launcher Script
 
 ```powershell
-# PowerShell
+# PowerShell (auto-resolves cargo.exe & go.exe paths)
 .\start-all.ps1
 ```
 
@@ -151,56 +109,45 @@ From the repository root, run the included launcher script:
 start-all.bat
 ```
 
-### Option B: Run Services Independently (Development)
+### Option B: Run in 3 Separate Terminals
 
-**Terminal 1 — Backend (`http://localhost:5000`):**
 ```bash
-cd backend
-npm run dev
-```
+# Terminal 1 - Rust Agent Runtime (internal gRPC on 127.0.0.1:50051)
+cd agent-runtime-rust
+cargo run
 
-**Terminal 2 — Frontend (`http://localhost:5173`):**
-```bash
+# Terminal 2 - Go Backend API + Socket.IO v4 (http://localhost:5000)
+cd backend-go
+go run ./cmd/server
+
+# Terminal 3 - React Frontend dev server (http://localhost:5173)
 cd frontend
 npm run dev
 ```
 
-Verify backend health at `http://localhost:5000/api/health`.
+Verify Go backend health at `http://localhost:5000/api/health`.
 
-### Option C: Run the Complete Stack with Docker Compose
-
-From the repository root:
+### Option C: Docker Compose
 
 ```bash
 cp .env.docker.example .env.docker
-# Edit .env.docker with a strong JWT_SECRET and your GROQ_API_KEY
-docker compose --env-file .env.docker up --build
+# Edit .env.docker with a strong JWT_SECRET and Groq API keys
+docker compose --env-file .env.docker up -d --build
 ```
 
-Access the application at `http://localhost:8080`. To seed the Docker MongoDB container:
-
-```bash
-docker compose exec backend node dist/scripts/seed.js
-```
+Access the application at `http://localhost:8080`.
 
 ---
 
-## 7. Production Build Commands
+## 6. Production Build Commands
 
-### Backend
 ```bash
-cd backend
-npm run typecheck
-npm run build
-npm run start
-```
-Compiles TypeScript into `backend/dist/` and runs `node dist/index.js`.
+# Rust Agent Runtime
+cd agent-runtime-rust && cargo build --release
 
-### Frontend
-```bash
-cd frontend
-npm run typecheck
-npm run build
-npm run preview
+# Go Backend
+cd backend-go && go build -o bin/server ./cmd/server
+
+# React Frontend
+cd frontend && npm run typecheck && npm run build
 ```
-Compiles TypeScript (`tsc -b`) and bundles the production SPA into `frontend/dist/`.

@@ -12,7 +12,7 @@ ThreeShots is an AI multi-agent event intelligence and management platform built
 2. **[Tech Stack](./TECH_STACK.md)** — Exact frameworks, libraries, and tools across frontend and backend.
 3. **[System Architecture](./SYSTEM_ARCHITECTURE.md)** — High-level component architecture and multi-agent pipeline.
 4. **[Installation Guide](./INSTALLATION.md)** — Local environment setup, seeding, and startup commands.
-5. **[Database Schema](./DATABASE_SCHEMA.md)** — All 12 Mongoose collections, indexes, and ER diagram.
+5. **[Database Schema](./DATABASE_SCHEMA.md)** — All 12 MongoDB collections, indexes, and ER diagram.
 6. **[API Documentation](./API_DOCUMENTATION.md)** — Every REST endpoint, auth requirement, and payload format.
 
 ---
@@ -32,8 +32,8 @@ ThreeShots is an AI multi-agent event intelligence and management platform built
 | Document | Description |
 |---|---|
 | [FRONTEND_DOCUMENTATION.md](./FRONTEND_DOCUMENTATION.md) | React routing, TanStack Query, `GhostFibers` / `DitherVeil` landing visuals, 11 workspace tabs, theming, and accessibility. |
-| [BACKEND_DOCUMENTATION.md](./BACKEND_DOCUMENTATION.md) | Go backend, Rust gRPC orchestration runtime, deterministic validators, and legacy Express reference. |
-| [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | Mongoose schemas, field constraints, indexes, and ER diagram. |
+| [BACKEND_DOCUMENTATION.md](./BACKEND_DOCUMENTATION.md) | Go backend, Rust gRPC orchestration runtime, and deterministic validators. |
+| [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | MongoDB collections, field constraints, indexes, and ER diagram. |
 | [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) | REST endpoints for auth, dashboard, events, workspace modules, and admin console. |
 
 ### Security, Auth & Quality
@@ -41,7 +41,7 @@ ThreeShots is an AI multi-agent event intelligence and management platform built
 |---|---|
 | [AUTHENTICATION.md](./AUTHENTICATION.md) | Registration, bcrypt hashing, `HS256` JWTs, `RevokedToken` logout, demo login, and RBAC. |
 | [SECURITY.md](./SECURITY.md) | Implemented security controls (IDOR, NoSQL sanitization, AI prompt isolation) and recommendations. |
-| [TESTING.md](./TESTING.md) | Vitest, Supertest, `mongodb-memory-server`, React Testing Library, and `axe-core` suites. |
+| [TESTING.md](./TESTING.md) | `go test`, `cargo test`, Vitest, React Testing Library, and `axe-core` suites. |
 
 ### Operations & Release
 | Document | Description |

@@ -28,7 +28,7 @@ flowchart LR
     GoAPI -->|"Real-Time Room Events (event:id)"| User
 ```
 
-> **Legacy Reference:** The original Node.js/Express backend (`backend/`) is retained temporarily as a migration reference until full live MongoDB + Groq regression testing is signed off.
+*(All runtime backend requests go through `backend-go/` and delegate multi-agent orchestration over gRPC to `agent-runtime-rust/`.)*
 
 ---
 
@@ -56,13 +56,13 @@ flowchart LR
   - **Middleware (`internal/middleware/`)**: `HS256` JWT verification & `RevokedToken` check, RBAC, strict `event.ownerId` ownership enforcement, input sanitization, rate limiting, and error handling.
   - **Handlers & Services (`internal/handlers/`, `internal/services/`)**: Auth, dashboard, events, 9 workspace modules, admin, and Open-Meteo weather contingency service.
 - **Rust Multi-Agent Runtime (`agent-runtime-rust/`)**: Tokio + Tonic gRPC server (`threeshots.agent.v1.AgentRuntimeService`, internal port `50051`) owning Mastermind, Workhorse, Devil's Advocate, `layout_optimizer`, deterministic validators (`task_graph`, `schedule`, `budget`, `layout`), Groq HTTP client, correction loops, timeouts, and cancellation.
-- **Legacy Reference (`backend/`)**: Express 4 + TypeScript + Mongoose backend kept temporarily as a migration reference.
+- **Legacy Node.js/Express backend removed.** The Go backend (`backend-go/`) and Rust agent runtime (`agent-runtime-rust/`) are the sole backend services.
 
 ---
 
 ## 4. Database Architecture
 
-- **Engine**: MongoDB with Mongoose 9 (`backend/src/config/db.ts`).
+- **MongoDB** 7 (`mongo:7` in Docker/K8s) accessed via Go's official `mongo-driver` v1.17.3 across 12 preserved collections.
 - **Collections**: `users`, `revokedtokens`, `events`, `tasks`, `schedules`, `budgets`, `risks`, `vendors`, `guests`, `simulations`, `agentexecutions`, `activitylogs`.
 - **Isolation**: Every workspace collection stores an indexed `eventId` referencing `Event._id`, and every `Event` stores an indexed `ownerId` referencing `User._id`. Deleting an event cascades across all 9 child collections.
 
