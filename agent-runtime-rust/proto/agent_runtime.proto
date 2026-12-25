@@ -25,6 +25,9 @@ service AgentRuntimeService {
   // Optimizes a venue floor plan via Groq + deterministic conflict-free spatial solver.
   rpc OptimizeLayout(OptimizeLayoutRequest) returns (OptimizeLayoutResponse);
 
+  // Extracts structured event form fields from uploaded document text/images using a dynamic schema.
+  rpc ExtractDocumentData(ExtractDocumentDataRequest) returns (ExtractDocumentDataResponse);
+
   // Reports runtime liveness and Groq configuration status (never returns API keys).
   rpc Health(HealthRequest) returns (HealthResponse);
 }
@@ -245,6 +248,26 @@ message OptimizeLayoutResponse {
   repeated string changes = 3;
   repeated string warnings = 4;
   TokenUsage token_usage = 5;
+}
+
+message ExtractedDocumentInput {
+  string filename = 1;
+  string mime_type = 2;
+  string extracted_text = 3;
+  string image_data_url = 4; // Optional data:image/...;base64,... for OCR via vision model
+  bool requires_ocr = 5;
+}
+
+message ExtractDocumentDataRequest {
+  repeated ExtractedDocumentInput documents = 1;
+  string field_schema_json = 2; // Dynamic JSON array of form field descriptors (key, label, description, type, options, rules)
+}
+
+message ExtractDocumentDataResponse {
+  string extracted_data_json = 1; // Map of fieldKey -> { value, confidence, sourceDocument, reason, needsReview, conflicts }
+  repeated string warnings = 2;
+  repeated string document_texts_json = 3; // Optional OCR texts recovered from image inputs
+  TokenUsage token_usage = 4;
 }
 
 message HealthRequest {}

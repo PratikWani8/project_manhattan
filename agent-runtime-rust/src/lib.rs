@@ -1,4 +1,5 @@
 pub mod agents;
+pub mod cloudflare;
 pub mod config;
 pub mod contracts;
 pub mod errors;

@@ -47,6 +47,7 @@ func NewRouter(cfg *config.Config, db *database.DB, agentClient agentclient.Clie
 	dashH := handlers.NewDashboardHandler(cfg, db)
 	adminH := handlers.NewAdminHandler(cfg, db)
 	eventH := handlers.NewEventHandler(cfg, db)
+	docH := handlers.NewDocumentHandler(agentClient)
 	agentH := handlers.NewAgentHandler(cfg, db, agentClient, sock)
 	wsH := handlers.NewWorkspaceHandler(cfg, db, agentClient, sock)
 
@@ -77,6 +78,7 @@ func NewRouter(cfg *config.Config, db *database.DB, agentClient agentclient.Clie
 
 		events := api.Group("/events", middleware.Authenticate(cfg, db))
 		{
+			events.POST("/extract-document-data", orchLimiter.Handler(), docH.ExtractDocumentData)
 			events.POST("", eventH.Create)
 			events.GET("", eventH.List)
 

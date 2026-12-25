@@ -25,6 +25,7 @@ const (
 	AgentRuntimeService_StreamExecutionEvents_FullMethodName = "/threeshots.agent.v1.AgentRuntimeService/StreamExecutionEvents"
 	AgentRuntimeService_RunSimulation_FullMethodName         = "/threeshots.agent.v1.AgentRuntimeService/RunSimulation"
 	AgentRuntimeService_OptimizeLayout_FullMethodName        = "/threeshots.agent.v1.AgentRuntimeService/OptimizeLayout"
+	AgentRuntimeService_ExtractDocumentData_FullMethodName   = "/threeshots.agent.v1.AgentRuntimeService/ExtractDocumentData"
 	AgentRuntimeService_Health_FullMethodName                = "/threeshots.agent.v1.AgentRuntimeService/Health"
 )
 
@@ -47,6 +48,8 @@ type AgentRuntimeServiceClient interface {
 	RunSimulation(ctx context.Context, in *RunSimulationRequest, opts ...grpc.CallOption) (*RunSimulationResponse, error)
 	// Optimizes a venue floor plan via Groq + deterministic conflict-free spatial solver.
 	OptimizeLayout(ctx context.Context, in *OptimizeLayoutRequest, opts ...grpc.CallOption) (*OptimizeLayoutResponse, error)
+	// Extracts structured event form fields from uploaded document text/images using a dynamic schema.
+	ExtractDocumentData(ctx context.Context, in *ExtractDocumentDataRequest, opts ...grpc.CallOption) (*ExtractDocumentDataResponse, error)
 	// Reports runtime liveness and Groq configuration status (never returns API keys).
 	Health(ctx context.Context, in *HealthRequest, opts ...grpc.CallOption) (*HealthResponse, error)
 }
@@ -128,6 +131,16 @@ func (c *agentRuntimeServiceClient) OptimizeLayout(ctx context.Context, in *Opti
 	return out, nil
 }
 
+func (c *agentRuntimeServiceClient) ExtractDocumentData(ctx context.Context, in *ExtractDocumentDataRequest, opts ...grpc.CallOption) (*ExtractDocumentDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExtractDocumentDataResponse)
+	err := c.cc.Invoke(ctx, AgentRuntimeService_ExtractDocumentData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentRuntimeServiceClient) Health(ctx context.Context, in *HealthRequest, opts ...grpc.CallOption) (*HealthResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HealthResponse)
@@ -157,6 +170,8 @@ type AgentRuntimeServiceServer interface {
 	RunSimulation(context.Context, *RunSimulationRequest) (*RunSimulationResponse, error)
 	// Optimizes a venue floor plan via Groq + deterministic conflict-free spatial solver.
 	OptimizeLayout(context.Context, *OptimizeLayoutRequest) (*OptimizeLayoutResponse, error)
+	// Extracts structured event form fields from uploaded document text/images using a dynamic schema.
+	ExtractDocumentData(context.Context, *ExtractDocumentDataRequest) (*ExtractDocumentDataResponse, error)
 	// Reports runtime liveness and Groq configuration status (never returns API keys).
 	Health(context.Context, *HealthRequest) (*HealthResponse, error)
 	mustEmbedUnimplementedAgentRuntimeServiceServer()
@@ -186,6 +201,9 @@ func (UnimplementedAgentRuntimeServiceServer) RunSimulation(context.Context, *Ru
 }
 func (UnimplementedAgentRuntimeServiceServer) OptimizeLayout(context.Context, *OptimizeLayoutRequest) (*OptimizeLayoutResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method OptimizeLayout not implemented")
+}
+func (UnimplementedAgentRuntimeServiceServer) ExtractDocumentData(context.Context, *ExtractDocumentDataRequest) (*ExtractDocumentDataResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ExtractDocumentData not implemented")
 }
 func (UnimplementedAgentRuntimeServiceServer) Health(context.Context, *HealthRequest) (*HealthResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Health not implemented")
@@ -312,6 +330,24 @@ func _AgentRuntimeService_OptimizeLayout_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentRuntimeService_ExtractDocumentData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExtractDocumentDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentRuntimeServiceServer).ExtractDocumentData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentRuntimeService_ExtractDocumentData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentRuntimeServiceServer).ExtractDocumentData(ctx, req.(*ExtractDocumentDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentRuntimeService_Health_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HealthRequest)
 	if err := dec(in); err != nil {
@@ -356,6 +392,10 @@ var AgentRuntimeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "OptimizeLayout",
 			Handler:    _AgentRuntimeService_OptimizeLayout_Handler,
+		},
+		{
+			MethodName: "ExtractDocumentData",
+			Handler:    _AgentRuntimeService_ExtractDocumentData_Handler,
 		},
 		{
 			MethodName: "Health",

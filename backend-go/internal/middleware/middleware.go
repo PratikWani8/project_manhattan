@@ -69,6 +69,12 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 
 func BodyLimit(maxBytes int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Allow dedicated multipart handler on document extraction to enforce its own 25 MB limit
+		if strings.HasPrefix(c.Request.URL.Path, "/api/events/extract-document-data") &&
+			strings.Contains(c.ContentType(), "multipart/form-data") {
+			c.Next()
+			return
+		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 		c.Next()
 	}

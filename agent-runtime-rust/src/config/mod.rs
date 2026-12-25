@@ -11,7 +11,12 @@ pub struct RuntimeConfig {
     pub groq_planning_api_key: String,
     pub groq_model: String,
     pub groq_simulation_model: Option<String>,
+    pub groq_vision_model: String,
     pub groq_base_url: String,
+    pub cloudflare_account_id: String,
+    pub cloudflare_api_token: String,
+    pub cloudflare_vision_model: String,
+    pub cloudflare_base_url: String,
     pub groq_timeout_ms: u64,
     pub max_correction_cycles: u32,
     pub execution_timeout_secs: u64,
@@ -46,9 +51,32 @@ impl RuntimeConfig {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
+        let groq_vision_model = env::var("GROQ_VISION_MODEL")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "meta-llama/llama-4-scout-17b-16e-instruct".to_string());
         let groq_base_url = env::var("GROQ_BASE_URL")
             .unwrap_or_else(|_| "https://api.groq.com/openai/v1/chat/completions".to_string())
             .trim()
+            .to_string();
+
+        let cloudflare_account_id = env::var("CLOUDFLARE_ACCOUNT_ID")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let cloudflare_api_token = env::var("CLOUDFLARE_API_TOKEN")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let cloudflare_vision_model = env::var("CLOUDFLARE_VISION_MODEL")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "@cf/meta/llama-4-scout-17b-16e-instruct".to_string());
+        let cloudflare_base_url = env::var("CLOUDFLARE_BASE_URL")
+            .unwrap_or_else(|_| "https://api.cloudflare.com/client/v4".to_string())
+            .trim_end_matches('/')
             .to_string();
 
         let groq_timeout_ms = env::var("GROQ_TIMEOUT_MS")
@@ -82,7 +110,12 @@ impl RuntimeConfig {
             groq_planning_api_key,
             groq_model,
             groq_simulation_model,
+            groq_vision_model,
             groq_base_url,
+            cloudflare_account_id,
+            cloudflare_api_token,
+            cloudflare_vision_model,
+            cloudflare_base_url,
             groq_timeout_ms,
             max_correction_cycles,
             execution_timeout_secs,
@@ -116,6 +149,17 @@ impl RuntimeConfig {
             .unwrap_or(&self.groq_model)
     }
 
+    pub fn vision_model(&self) -> &str {
+        &self.groq_vision_model
+    }
+
+    pub fn is_cloudflare_configured(&self) -> bool {
+        !self.cloudflare_account_id.is_empty()
+            && !self.cloudflare_api_token.is_empty()
+            && self.cloudflare_account_id != "your_cloudflare_account_id"
+            && self.cloudflare_api_token != "your_cloudflare_api_token"
+    }
+
     pub fn default_for_test() -> Self {
         Self {
             grpc_addr: "127.0.0.1:0".parse().unwrap(),
@@ -124,7 +168,12 @@ impl RuntimeConfig {
             groq_planning_api_key: String::new(),
             groq_model: "openai/gpt-oss-120b".to_string(),
             groq_simulation_model: None,
+            groq_vision_model: "meta-llama/llama-4-scout-17b-16e-instruct".to_string(),
             groq_base_url: "https://api.groq.com/openai/v1/chat/completions".to_string(),
+            cloudflare_account_id: String::new(),
+            cloudflare_api_token: String::new(),
+            cloudflare_vision_model: "@cf/meta/llama-4-scout-17b-16e-instruct".to_string(),
+            cloudflare_base_url: "https://api.cloudflare.com/client/v4".to_string(),
             groq_timeout_ms: 5_000,
             max_correction_cycles: 3,
             execution_timeout_secs: 60,

@@ -29,6 +29,17 @@ pub struct LlmResponse {
 #[async_trait]
 pub trait LlmTransport: Send + Sync {
     async fn complete(&self, params: LlmCallParams) -> Result<LlmResponse, RuntimeError>;
+
+    async fn complete_with_image(
+        &self,
+        _params: LlmCallParams,
+        _image_data_url: &str,
+    ) -> Result<LlmResponse, RuntimeError> {
+        Err(RuntimeError::GroqHttp {
+            status: 0,
+            message: "Image OCR transport is not implemented for this LlmTransport".to_string(),
+        })
+    }
 }
 
 pub struct GroqHttpTransport {
@@ -199,6 +210,98 @@ impl LlmTransport for GroqHttpTransport {
         }
 
         Err(RuntimeError::GroqRateLimited)
+    }
+
+    async fn complete_with_image(
+        &self,
+        params: LlmCallParams,
+        image_data_url: &str,
+    ) -> Result<LlmResponse, RuntimeError> {
+        let resolved_key = params.api_key.trim();
+        if resolved_key.is_empty() || resolved_key == "your_groq_api_key_here" {
+            return Err(RuntimeError::GroqNotConfigured(
+                "GROQ_API_KEY is missing in agent runtime environment.".to_string(),
+            ));
+        }
+
+        let body = json!({
+            "model": params.model,
+            "temperature": params.temperature,
+            "max_tokens": 2500,
+            "messages": [
+                { "role": "system", "content": params.system_prompt },
+                {
+                    "role": "user",
+                    "content": [
+                        { "type": "text", "text": params.user_prompt },
+                        { "type": "image_url", "image_url": { "url": image_data_url } }
+                    ]
+                }
+            ]
+        });
+
+        let resp = self
+            .client
+            .post(&self.base_url)
+            .header("Content-Type", "application/json")
+            .bearer_auth(resolved_key)
+            .timeout(Duration::from_millis(params.timeout_ms))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|err| {
+                if err.is_timeout() {
+                    RuntimeError::GroqTimeout(params.timeout_ms)
+                } else {
+                    RuntimeError::GroqHttp {
+                        status: 0,
+                        message: redact_secrets(&err.to_string()),
+                    }
+                }
+            })?;
+
+        let status = resp.status();
+        if status.as_u16() == 429 {
+            return Err(RuntimeError::GroqRateLimited);
+        }
+        if !status.is_success() {
+            let err_text = resp.text().await.unwrap_or_default();
+            let snippet: String = redact_secrets(&err_text).chars().take(300).collect();
+            return Err(RuntimeError::GroqHttp {
+                status: status.as_u16(),
+                message: snippet,
+            });
+        }
+
+        let data: Value = resp.json().await.map_err(|err| {
+            RuntimeError::StructuredOutput(format!("Failed to parse Groq vision JSON body: {}", err))
+        })?;
+
+        let content = data
+            .pointer("/choices/0/message/content")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+
+        let usage = TokenUsage {
+            prompt_tokens: data
+                .pointer("/usage/prompt_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+            completion_tokens: data
+                .pointer("/usage/completion_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+            total_tokens: data
+                .pointer("/usage/total_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+        };
+
+        Ok(LlmResponse {
+            content,
+            token_usage: usage,
+        })
     }
 }
 

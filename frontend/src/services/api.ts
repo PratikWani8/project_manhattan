@@ -104,4 +104,65 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return payload as T;
 }
 
+export async function apiUploadFormData<T>(
+  path: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<T> {
+  const token = getStoredToken();
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}${path}`);
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    if (xhr.upload && onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      let payload: Record<string, unknown> = {};
+      try {
+        payload = JSON.parse(xhr.responseText || '{}') as Record<string, unknown>;
+      } catch {
+        payload = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(payload as T);
+        return;
+      }
+      if (xhr.status === 401) {
+        clearStoredToken();
+      }
+      reject(
+        new ApiError(
+          (typeof payload.error === 'string' && payload.error) ||
+            `Upload failed (${xhr.status})`,
+          xhr.status,
+          payload
+        )
+      );
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new ApiError(
+          'Unable to reach the ThreeShots server. Check your connection and try again.',
+          0,
+          undefined,
+          true
+        )
+      );
+    };
+
+    xhr.send(formData);
+  });
+}
+
 export { API_BASE };

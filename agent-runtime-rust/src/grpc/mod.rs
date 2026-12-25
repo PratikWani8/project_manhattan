@@ -10,6 +10,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::Stream;
 use tonic::{Request, Response, Status};
 
+use crate::agents::document_extractor::DocumentInput;
 use crate::contracts::{EventBrief, EventRequirements, VenueLayout};
 use crate::errors::RuntimeError;
 use crate::execution::OrchestrationRequest;
@@ -320,6 +321,42 @@ impl AgentRuntimeService for AgentRuntimeGrpcService {
                 prompt_tokens: usage.prompt_tokens,
                 completion_tokens: usage.completion_tokens,
                 total_tokens: usage.total_tokens,
+            }),
+        }))
+    }
+
+    async fn extract_document_data(
+        &self,
+        request: Request<proto::ExtractDocumentDataRequest>,
+    ) -> Result<Response<proto::ExtractDocumentDataResponse>, Status> {
+        self.check_auth(&request)?;
+        let inner = request.into_inner();
+        let docs: Vec<DocumentInput> = inner
+            .documents
+            .into_iter()
+            .map(|d| DocumentInput {
+                filename: d.filename,
+                mime_type: d.mime_type,
+                extracted_text: d.extracted_text,
+                image_data_url: d.image_data_url,
+                requires_ocr: d.requires_ocr,
+            })
+            .collect();
+
+        let out = self
+            .runtime
+            .extract_document_data(&docs, &inner.field_schema_json)
+            .await
+            .map_err(Status::from)?;
+
+        Ok(Response::new(proto::ExtractDocumentDataResponse {
+            extracted_data_json: out.extracted_data_json,
+            warnings: out.warnings,
+            document_texts_json: out.document_texts_json,
+            token_usage: Some(proto::TokenUsage {
+                prompt_tokens: out.token_usage.prompt_tokens,
+                completion_tokens: out.token_usage.completion_tokens,
+                total_tokens: out.token_usage.total_tokens,
             }),
         }))
     }

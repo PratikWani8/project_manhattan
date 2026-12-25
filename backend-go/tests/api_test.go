@@ -71,6 +71,13 @@ func (s *stubAgentClient) OptimizeLayout(_ context.Context, _ *agentv1.OptimizeL
 	}, nil
 }
 
+func (s *stubAgentClient) ExtractDocumentData(_ context.Context, _ *agentv1.ExtractDocumentDataRequest) (*agentv1.ExtractDocumentDataResponse, error) {
+	return &agentv1.ExtractDocumentDataResponse{
+		ExtractedDataJson: `{"name":{"value":"AI Innovation Summit","confidence":0.96,"sourceDocument":"proposal.pdf","needsReview":false,"conflicts":[]}}`,
+		Warnings:          []string{},
+	}, nil
+}
+
 func (s *stubAgentClient) Health(_ context.Context) (*agentv1.HealthResponse, error) {
 	return &agentv1.HealthResponse{
 		Status:                "ok",

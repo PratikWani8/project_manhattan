@@ -39,6 +39,24 @@ pub enum RuntimeError {
     #[error("Groq API rate limit persisted after retries")]
     GroqRateLimited,
 
+    #[error("Cloudflare Workers AI is not configured: {0}")]
+    CloudflareNotConfigured(String),
+
+    #[error("Cloudflare Workers AI authentication failed: {0}")]
+    CloudflareAuthFailed(String),
+
+    #[error("Cloudflare Workers AI rate limit reached. Please wait and retry later.")]
+    CloudflareRateLimited,
+
+    #[error("Cloudflare Workers AI free-tier quota exhausted. Retry after the allowance resets or upload text-based documents (PDF/DOCX).")]
+    CloudflareQuotaExhausted,
+
+    #[error("Cloudflare Workers AI request timed out after {0}ms")]
+    CloudflareTimeout(u64),
+
+    #[error("Cloudflare Workers AI error ({status}): {message}")]
+    CloudflareHttp { status: u16, message: String },
+
     #[error("Agent structured output validation failed: {0}")]
     StructuredOutput(String),
 
@@ -61,6 +79,12 @@ impl RuntimeError {
             RuntimeError::GroqHttp { .. } => "GROQ_HTTP_ERROR",
             RuntimeError::GroqTimeout(_) => "GROQ_TIMEOUT",
             RuntimeError::GroqRateLimited => "GROQ_RATE_LIMITED",
+            RuntimeError::CloudflareNotConfigured(_) => "CLOUDFLARE_NOT_CONFIGURED",
+            RuntimeError::CloudflareAuthFailed(_) => "CLOUDFLARE_AUTH_FAILED",
+            RuntimeError::CloudflareRateLimited => "CLOUDFLARE_RATE_LIMITED",
+            RuntimeError::CloudflareQuotaExhausted => "CLOUDFLARE_QUOTA_EXHAUSTED",
+            RuntimeError::CloudflareTimeout(_) => "CLOUDFLARE_TIMEOUT",
+            RuntimeError::CloudflareHttp { .. } => "CLOUDFLARE_HTTP_ERROR",
             RuntimeError::StructuredOutput(_) => "STRUCTURED_OUTPUT_ERROR",
             RuntimeError::Internal(_) => "INTERNAL_ERROR",
         }
@@ -89,11 +113,16 @@ impl From<RuntimeError> for Status {
             RuntimeError::Conflict(m) => Status::already_exists(m),
             RuntimeError::Unauthorized => Status::unauthenticated("Unauthorized internal gRPC request"),
             RuntimeError::Cancelled(m) => Status::cancelled(m),
-            RuntimeError::Timeout(_) | RuntimeError::GroqTimeout(_) => {
+            RuntimeError::Timeout(_) | RuntimeError::GroqTimeout(_) | RuntimeError::CloudflareTimeout(_) => {
                 Status::deadline_exceeded(err.to_string())
             }
-            RuntimeError::GroqNotConfigured(m) => Status::failed_precondition(m),
-            RuntimeError::GroqRateLimited => Status::resource_exhausted(err.to_string()),
+            RuntimeError::GroqNotConfigured(m) | RuntimeError::CloudflareNotConfigured(m) => {
+                Status::failed_precondition(m)
+            }
+            RuntimeError::CloudflareAuthFailed(m) => Status::unauthenticated(m),
+            RuntimeError::GroqRateLimited
+            | RuntimeError::CloudflareRateLimited
+            | RuntimeError::CloudflareQuotaExhausted => Status::resource_exhausted(err.to_string()),
             _ => Status::internal(err.to_string()),
         }
     }

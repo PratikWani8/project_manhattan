@@ -9,6 +9,13 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { apiRequest, ApiError } from '../services/api';
 import { EventItem } from '../types';
 import { formatCurrency } from '../utils/format';
+import {
+  DocumentAutoFill,
+  FieldExtractionBadge,
+  type ExtractDocumentResponse,
+  type ExtractedFieldResult,
+  type FieldDescriptor,
+} from '../components/DocumentAutoFill';
 
 const EVENT_CATEGORIES = [
   'College festival',
@@ -49,6 +56,29 @@ type FormValues = z.infer<typeof createEventFormSchema>;
 
 const STEPS = ['Basic Info', 'Requirements', 'Budget', 'Review & Launch'];
 
+const EVENT_FIELD_SCHEMA: FieldDescriptor[] = [
+  { key: 'name', label: 'Event Name', description: 'Official title or name of the event.', type: 'string', rules: 'min 2 characters' },
+  { key: 'category', label: 'Category', description: 'Event category matching one of the allowed options.', type: 'enum', options: EVENT_CATEGORIES },
+  { key: 'date', label: 'Event Date', description: 'Primary commencement/start date.', type: 'date', rules: 'YYYY-MM-DD' },
+  { key: 'startTime', label: 'Start Time', description: 'Event start time in 24-hour HH:mm format.', type: 'time', rules: 'HH:mm' },
+  { key: 'endTime', label: 'End Time', description: 'Event end time in 24-hour HH:mm format.', type: 'time', rules: 'HH:mm' },
+  { key: 'durationHours', label: 'Duration (Hours)', description: 'Total duration in hours.', type: 'number', min: 0.5, max: 168 },
+  { key: 'location', label: 'Location / City', description: 'City, campus, or primary geographic location.', type: 'string', rules: 'min 2 characters' },
+  { key: 'isOutdoor', label: 'Outdoor Venue', description: 'Whether the event is outdoors or open-air.', type: 'boolean' },
+  { key: 'guestCount', label: 'Estimated Guests', description: 'Expected or maximum number of attendees/participants.', type: 'integer', min: 1 },
+  { key: 'style', label: 'Preferred Style', description: 'Theme, tone, or style.', type: 'string' },
+  { key: 'description', label: 'Event Description', description: 'Overview describing agenda, audience, goals, and key details.', type: 'text', rules: 'min 10 characters' },
+  { key: 'activitiesText', label: 'Activities', description: 'Comma-separated planned sessions or activities.', type: 'list' },
+  { key: 'catering', label: 'Catering Requirements', description: 'Food, beverage, or dietary requirements.', type: 'string' },
+  { key: 'venue', label: 'Venue Requirements', description: 'Specific hall, breakout room, or accessibility needs.', type: 'string' },
+  { key: 'equipmentText', label: 'Equipment Requirements', description: 'Comma-separated AV, stage, lighting, or power equipment.', type: 'list' },
+  { key: 'special', label: 'Special Requirements / Constraints', description: 'Permits, curfews, safety clearances, or VIP security.', type: 'string' },
+  { key: 'budget', label: 'Total Available Budget', description: 'Total approved or planned budget as a plain number.', type: 'number', min: 100 },
+  { key: 'currency', label: 'Currency', description: '3-letter currency code.', type: 'enum', options: ['INR', 'USD', 'EUR', 'GBP'] },
+  { key: 'budgetPrioritiesText', label: 'Budget Priorities', description: 'Comma-separated priority spending categories.', type: 'list' },
+  { key: 'emergencyReservePercent', label: 'Emergency Reserve Preference (%)', description: 'Percentage reserved for emergencies.', type: 'number', min: 0, max: 50 },
+];
+
 export function CreateEventPage() {
   usePageMeta({
     title: 'Create Event · ThreeShots',
@@ -59,6 +89,9 @@ export function CreateEventPage() {
   const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [overwriteManual, setOverwriteManual] = useState(false);
+  const [extractedFields, setExtractedFields] = useState<Record<string, ExtractedFieldResult>>({});
+  const [preservedFields, setPreservedFields] = useState<Record<string, boolean>>({});
 
   const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
 
@@ -67,7 +100,8 @@ export function CreateEventPage() {
     handleSubmit,
     trigger,
     watch,
-    formState: { errors },
+    setValue,
+    formState: { errors, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(createEventFormSchema),
     defaultValues: {
@@ -86,6 +120,55 @@ export function CreateEventPage() {
   });
 
   const values = watch();
+
+  const applyFieldValue = (key: keyof FormValues, raw: unknown) => {
+    if (raw === null || raw === undefined) return;
+    if (key === 'durationHours' || key === 'guestCount' || key === 'budget' || key === 'emergencyReservePercent') {
+      const n = Number(raw);
+      if (Number.isFinite(n)) setValue(key, n, { shouldValidate: true, shouldDirty: false });
+      return;
+    }
+    if (key === 'isOutdoor') {
+      setValue(key, Boolean(raw), { shouldValidate: true, shouldDirty: false });
+      return;
+    }
+    if (key === 'category') {
+      const s = String(raw);
+      if ((EVENT_CATEGORIES as readonly string[]).includes(s)) {
+        setValue(key, s as FormValues['category'], { shouldValidate: true, shouldDirty: false });
+      }
+      return;
+    }
+    setValue(key, String(raw) as never, { shouldValidate: true, shouldDirty: false });
+  };
+
+  const handleDocumentExtracted = (
+    response: ExtractDocumentResponse,
+    allowOverwrite: boolean
+  ) => {
+    const incoming = response.extractedData || {};
+    setExtractedFields(incoming);
+
+    const nextPreserved: Record<string, boolean> = {};
+    for (const [rawKey, field] of Object.entries(incoming)) {
+      if (!field || field.value === null || field.value === undefined) continue;
+      const key = rawKey as keyof FormValues;
+      const isManuallyEdited = Boolean(dirtyFields[key]);
+      if (isManuallyEdited && !allowOverwrite) {
+        nextPreserved[rawKey] = true;
+        continue;
+      }
+      applyFieldValue(key, field.value);
+    }
+    setPreservedFields(nextPreserved);
+  };
+
+  const fieldHighlight = (key: keyof FormValues) =>
+    extractedFields[key]?.needsReview
+      ? 'border-warning/70'
+      : extractedFields[key]?.value !== null && extractedFields[key]?.value !== undefined
+        ? 'border-success/50'
+        : 'border-border';
 
   const stepFields: Array<Array<keyof FormValues>> = [
     ['name', 'category', 'date', 'startTime', 'endTime', 'durationHours', 'location'],
@@ -166,6 +249,13 @@ export function CreateEventPage() {
           </p>
         </div>
 
+        <DocumentAutoFill
+          fieldSchema={EVENT_FIELD_SCHEMA}
+          overwriteManual={overwriteManual}
+          onOverwriteManualChange={setOverwriteManual}
+          onExtracted={handleDocumentExtracted}
+        />
+
         {/* Stepper */}
         <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {STEPS.map((label, idx) => (
@@ -217,13 +307,18 @@ export function CreateEventPage() {
                     aria-invalid={Boolean(errors.name)}
                     {...register('name')}
                     placeholder="Annual Tech Symposium"
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('name')}`}
                   />
                   {errors.name && (
                     <p role="alert" className="mt-1 text-[11px] text-danger">
                       {errors.name.message}
                     </p>
                   )}
+                  <FieldExtractionBadge
+                    field={extractedFields.name}
+                    preservedManual={preservedFields.name}
+                    onApplyValue={(v) => applyFieldValue('name', v)}
+                  />
                 </div>
 
                 <div>
@@ -236,7 +331,7 @@ export function CreateEventPage() {
                   <select
                     id="ev-category"
                     {...register('category')}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('category')}`}
                   >
                     {EVENT_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -244,6 +339,11 @@ export function CreateEventPage() {
                       </option>
                     ))}
                   </select>
+                  <FieldExtractionBadge
+                    field={extractedFields.category}
+                    preservedManual={preservedFields.category}
+                    onApplyValue={(v) => applyFieldValue('category', v)}
+                  />
                 </div>
               </div>
 
@@ -259,7 +359,12 @@ export function CreateEventPage() {
                     id="ev-date"
                     type="date"
                     {...register('date')}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('date')}`}
+                  />
+                  <FieldExtractionBadge
+                    field={extractedFields.date}
+                    preservedManual={preservedFields.date}
+                    onApplyValue={(v) => applyFieldValue('date', v)}
                   />
                 </div>
                 <div>
@@ -273,7 +378,12 @@ export function CreateEventPage() {
                     id="ev-start"
                     type="time"
                     {...register('startTime')}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('startTime')}`}
+                  />
+                  <FieldExtractionBadge
+                    field={extractedFields.startTime}
+                    preservedManual={preservedFields.startTime}
+                    onApplyValue={(v) => applyFieldValue('startTime', v)}
                   />
                 </div>
                 <div>
@@ -287,7 +397,12 @@ export function CreateEventPage() {
                     id="ev-end"
                     type="time"
                     {...register('endTime')}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('endTime')}`}
+                  />
+                  <FieldExtractionBadge
+                    field={extractedFields.endTime}
+                    preservedManual={preservedFields.endTime}
+                    onApplyValue={(v) => applyFieldValue('endTime', v)}
                   />
                 </div>
               </div>
@@ -305,13 +420,18 @@ export function CreateEventPage() {
                     aria-invalid={Boolean(errors.location)}
                     {...register('location')}
                     placeholder="Mumbai, India"
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('location')}`}
                   />
                   {errors.location && (
                     <p role="alert" className="mt-1 text-[11px] text-danger">
                       {errors.location.message}
                     </p>
                   )}
+                  <FieldExtractionBadge
+                    field={extractedFields.location}
+                    preservedManual={preservedFields.location}
+                    onApplyValue={(v) => applyFieldValue('location', v)}
+                  />
                 </div>
 
                 <div>
@@ -326,7 +446,12 @@ export function CreateEventPage() {
                     type="number"
                     step="0.5"
                     {...register('durationHours', { valueAsNumber: true })}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('durationHours')}`}
+                  />
+                  <FieldExtractionBadge
+                    field={extractedFields.durationHours}
+                    preservedManual={preservedFields.durationHours}
+                    onApplyValue={(v) => applyFieldValue('durationHours', v)}
                   />
                 </div>
               </div>
@@ -357,13 +482,18 @@ export function CreateEventPage() {
                     type="number"
                     aria-invalid={Boolean(errors.guestCount)}
                     {...register('guestCount', { valueAsNumber: true })}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('guestCount')}`}
                   />
                   {errors.guestCount && (
                     <p role="alert" className="mt-1 text-[11px] text-danger">
                       {errors.guestCount.message}
                     </p>
                   )}
+                  <FieldExtractionBadge
+                    field={extractedFields.guestCount}
+                    preservedManual={preservedFields.guestCount}
+                    onApplyValue={(v) => applyFieldValue('guestCount', v)}
+                  />
                 </div>
                 <div>
                   <label
@@ -376,7 +506,12 @@ export function CreateEventPage() {
                     id="ev-style"
                     {...register('style')}
                     placeholder="Corporate Minimal / Festival Stage / Formal"
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('style')}`}
+                  />
+                  <FieldExtractionBadge
+                    field={extractedFields.style}
+                    preservedManual={preservedFields.style}
+                    onApplyValue={(v) => applyFieldValue('style', v)}
                   />
                 </div>
               </div>
@@ -394,13 +529,18 @@ export function CreateEventPage() {
                   aria-invalid={Boolean(errors.description)}
                   {...register('description')}
                   placeholder="Describe the agenda, audience, goals, and key constraints..."
-                  className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                  className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('description')}`}
                 />
                 {errors.description && (
                   <p role="alert" className="mt-1 text-[11px] text-danger">
                     {errors.description.message}
                   </p>
                 )}
+                <FieldExtractionBadge
+                  field={extractedFields.description}
+                  preservedManual={preservedFields.description}
+                  onApplyValue={(v) => applyFieldValue('description', v)}
+                />
               </div>
 
               <div>
@@ -496,13 +636,18 @@ export function CreateEventPage() {
                     type="number"
                     aria-invalid={Boolean(errors.budget)}
                     {...register('budget', { valueAsNumber: true })}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 font-mono text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 font-mono text-xs focus:border-accent ${fieldHighlight('budget')}`}
                   />
                   {errors.budget && (
                     <p role="alert" className="mt-1 text-[11px] text-danger">
                       {errors.budget.message}
                     </p>
                   )}
+                  <FieldExtractionBadge
+                    field={extractedFields.budget}
+                    preservedManual={preservedFields.budget}
+                    onApplyValue={(v) => applyFieldValue('budget', v)}
+                  />
                 </div>
 
                 <div>
@@ -515,13 +660,18 @@ export function CreateEventPage() {
                   <select
                     id="ev-currency"
                     {...register('currency')}
-                    className="w-full rounded border border-border bg-inputBg px-3 py-2 text-xs focus:border-accent"
+                    className={`w-full rounded border bg-inputBg px-3 py-2 text-xs focus:border-accent ${fieldHighlight('currency')}`}
                   >
                     <option value="INR">INR (₹)</option>
                     <option value="USD">USD ($)</option>
                     <option value="EUR">EUR (€)</option>
                     <option value="GBP">GBP (£)</option>
                   </select>
+                  <FieldExtractionBadge
+                    field={extractedFields.currency}
+                    preservedManual={preservedFields.currency}
+                    onApplyValue={(v) => applyFieldValue('currency', v)}
+                  />
                 </div>
               </div>
 

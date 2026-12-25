@@ -769,7 +769,7 @@ async fn simulation_uses_qwen_3_8_27b_without_changing_other_models() {
     assert!(feasible);
 
     let sim_models = transport.seen_models.lock().await.clone();
-    assert_eq!(sim_models.len(), 3);
+    assert_eq!(sim_models.len(), 1);
     assert!(sim_models.iter().all(|m| m == "qwen/qwen3.8-27b"));
 
     transport.seen_models.lock().await.clear();

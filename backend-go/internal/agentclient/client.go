@@ -19,6 +19,7 @@ type Client interface {
 	StreamExecutionEvents(ctx context.Context, executionID string) (agentv1.AgentRuntimeService_StreamExecutionEventsClient, error)
 	RunSimulation(ctx context.Context, req *agentv1.RunSimulationRequest) (*agentv1.RunSimulationResponse, error)
 	OptimizeLayout(ctx context.Context, req *agentv1.OptimizeLayoutRequest) (*agentv1.OptimizeLayoutResponse, error)
+	ExtractDocumentData(ctx context.Context, req *agentv1.ExtractDocumentDataRequest) (*agentv1.ExtractDocumentDataResponse, error)
 	Health(ctx context.Context) (*agentv1.HealthResponse, error)
 	Close() error
 }
@@ -93,6 +94,12 @@ func (g *GRPCClient) OptimizeLayout(ctx context.Context, req *agentv1.OptimizeLa
 	callCtx, cancel := context.WithTimeout(g.withAuth(ctx), 90*time.Second)
 	defer cancel()
 	return g.client.OptimizeLayout(callCtx, req)
+}
+
+func (g *GRPCClient) ExtractDocumentData(ctx context.Context, req *agentv1.ExtractDocumentDataRequest) (*agentv1.ExtractDocumentDataResponse, error) {
+	callCtx, cancel := context.WithTimeout(g.withAuth(ctx), 120*time.Second)
+	defer cancel()
+	return g.client.ExtractDocumentData(callCtx, req)
 }
 
 func (g *GRPCClient) Health(ctx context.Context) (*agentv1.HealthResponse, error) {
